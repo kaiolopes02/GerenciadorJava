@@ -16,9 +16,11 @@ COPY --from=web /web/dist ./src/main/resources/static
 RUN mvn -B -q -DskipTests package
 
 # Estágio 3: imagem final mínima, usuário sem privilégios
-FROM eclipse-temurin:21-jre-alpine
+# glibc, não Alpine: a lib nativa do grpc-netty (tcnative) usada pelo Firestore
+# segfaulta em musl no CPU do Render. Ver hs_err_pid1.log do deploy de 27/11.
+FROM eclipse-temurin:21-jre
 WORKDIR /app
-RUN addgroup -S app && adduser -S app -G app
+RUN useradd -r -u 10001 app
 COPY --from=api /build/target/minhas-financas.jar ./app.jar
 RUN chown -R app:app /app
 USER app
