@@ -1,0 +1,186 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import type { Category, Transaction } from "../api";
+import { api } from "../api";
+import { parseBRL, todayISO } from "../format";
+import { Modal } from "./Modal";
+
+interface FormState {
+  date: string;
+  description: string;
+  amount: string;
+  type: "income" | "expense";
+  categoryId: string;
+  paymentMethod: string;
+  installments: string;
+  note: string;
+}
+
+const payments: Array<{ value: string; label: string }> = [
+  { value: "pix", label: "PIX" },
+  { value: "credit", label: "Cartão de crédito" },
+  { value: "debit", label: "Cartão de débito" },
+  { value: "boleto", label: "Boleto" },
+  { value: "cash", label: "Dinheiro" }
+];
+
+function emptyForm(): FormState {
+  return {
+    date: todayISO(),
+    description: "",
+    amount: "",
+    type: "expense",
+    categoryId: "",
+    paymentMethod: "pix",
+    installments: "1",
+    note: ""
+  };
+}
+
+function formFromTransaction(transaction: Transaction): FormState {
+  return {
+    date: transaction.date,
+    description: transaction.description,
+    amount: (transaction.amountCents / 100).toFixed(2).replace(".", ","),
+    type: transaction.type,
+    categoryId: transaction.categoryId ?? "",
+    paymentMethod: transaction.paymentMethod,
+    installments: "1",
+    note: transaction.note ?? ""
+  };
+}
+
+export function TransactionModal({
+  transaction,
+  onClose
+}: {
+  transaction?: Transaction | null;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [form, setForm] = useState<FormState>(() =>
+    transaction ? formFromTransaction(transaction) : emptyForm()
+  );
+  const [error, setError] = useState("");
+
+  const categories = useQuery({
+    queryKey: ["categories"],
+    queryFn: () => api<{ items: Category[] }>("/categories")
+  });
+
+  const showInstallments = !transaction && form.paymentMethod === "credit";
+
+  const save = useMutation({
+    mutationFn: async (state: FormState) => {
+      const amountCents = parseBRL(state.amount);
+      if (!amountCents || amountCents <= 0) throw new Error("Informe um valor maior que zero.");
+      const payload = {
+        date: state.date,
+        description: state.description,
+        amountCents,
+        type: state.type,
+        categoryId: state.categoryId || null,
+        paymentMethod: state.paymentMethod,
+        note: state.note || null,
+        installments: showInstallments ? Number(state.installments) || 1 : 1
+      };
+      if (transaction) {
+        return api(`/transactions/${transaction.id}`, { method: "PUT", body: JSON.stringify(payload) });
+      }
+      return api("/transactions", { method: "POST", body: JSON.stringify(payload) });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["summary"] });
+      onClose();
+    },
+    onError: (err: Error) => setError(err.message)
+  });
+
+  return (
+    <Modal title={transaction ? "Editar transação" : "Nova transação"} onClose={onClose}>
+      <form
+        className="form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.mutate(form);
+        }}
+      >
+        <div className="form-row">
+          <label>
+            Data
+            <input type="date" required value={form.date}
+              onChange={(event) => setForm({ ...form, date: event.target.value })} />
+          </label>
+          <label>
+            Tipo
+            <select value={form.type}
+              onChange={(event) => setForm({ ...form, type: event.target.value as "income" | "expense" })}>
+              <option value="expense">Saída</option>
+              <option value="income">Entrada</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          Descrição
+          <input type="text" required maxLength={120} value={form.description}
+            onChange={(event) => setForm({ ...form, description: event.target.value })} />
+        </label>
+        <div className="form-row">
+          <label>
+            Valor (R$)
+            <input type="text" inputMode="decimal" required placeholder="0,00" value={form.amount}
+              onChange={(event) => setForm({ ...form, amount: event.target.value })} />
+          </label>
+          <label>
+            Categoria
+            <select value={form.categoryId}
+              onChange={(event) => setForm({ ...form, categoryId: event.target.value })}>
+              <option value="">Sem categoria</option>
+              {categories.data?.items.map((category) => (
+                <option key={category.id} value={category.id}>{category.name}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="form-row">
+          <label>
+            Forma de pagamento
+            <select value={form.paymentMethod}
+              onChange={(event) => {
+                const paymentMethod = event.target.value;
+                setForm({
+                  ...form,
+                  paymentMethod,
+                  installments: paymentMethod === "credit" ? form.installments : "1"
+                });
+              }}>
+              {payments.map((payment) => (
+                <option key={payment.value} value={payment.value}>{payment.label}</option>
+              ))}
+            </select>
+          </label>
+          {showInstallments && (
+            <label>
+              Parcelas
+              <input type="number" min={1} max={48} value={form.installments}
+                onChange={(event) => setForm({ ...form, installments: event.target.value })} />
+            </label>
+          )}
+        </div>
+        <label>
+          Observação
+          <input type="text" maxLength={300} value={form.note}
+            onChange={(event) => setForm({ ...form, note: event.target.value })} />
+        </label>
+        {error && <p className="error">{error}</p>}
+        <div className="form-actions">
+          <button type="button" className="btn ghost" onClick={onClose}>Cancelar</button>
+          <button type="submit" className="btn primary" disabled={save.isPending}>
+            {save.isPending ? "Salvando…" : "Salvar"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

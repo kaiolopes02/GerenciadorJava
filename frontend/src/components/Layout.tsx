@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import type { User } from "../api";
 import { monthLabel, shiftMonth } from "../format";
 import { useMonth } from "../month";
+import { TransactionModal } from "./TransactionModal";
 
 const links = [
   { to: "/", label: "Início", icon: "◧" },
@@ -14,7 +16,9 @@ const links = [
 export function Layout({ user }: { user: User }) {
   const { month, setMonth } = useMonth();
   const location = useLocation();
+  const [creating, setCreating] = useState(false);
   const showMonth = location.pathname !== "/configuracoes" && location.pathname !== "/privacidade";
+  const showFab = showMonth;
 
   return (
     <div className="app">
@@ -90,6 +94,18 @@ export function Layout({ user }: { user: User }) {
           ))}
         </nav>
       </div>
+
+      {showFab && (
+        <button type="button" className="btn primary fab" aria-label="Nova transação"
+          onClick={() => setCreating(true)}>
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor"
+              strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        </button>
+      )}
+
+      {creating && <TransactionModal onClose={() => setCreating(false)} />}
     </div>
   );
 }

@@ -22,9 +22,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const apply = () => {
       const dark = choice === "dark" || (choice === "auto" && media.matches);
       document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      const background = getComputedStyle(document.documentElement)
+        .getPropertyValue("--bg")
+        .trim();
       document
         .querySelector('meta[name="theme-color"]')
-        ?.setAttribute("content", dark ? "#0f172a" : "#f8fafc");
+        ?.setAttribute("content", background);
     };
     apply();
     if (choice === "auto") {

@@ -1,14 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import type { Category, Summary, Transaction } from "../api";
 import { api } from "../api";
 import { CardSkeleton, ListSkeleton } from "../components/Skeleton";
 import { Donut } from "../components/Donut";
+import { TransactionModal } from "../components/TransactionModal";
 import { useMonth } from "../month";
 import { dateLabel, formatBRL } from "../format";
 import { Link } from "react-router-dom";
 
 export function HomePage() {
   const { month } = useMonth();
+  const [creating, setCreating] = useState(false);
   const summary = useQuery({
     queryKey: ["summary", month],
     queryFn: () => api<Summary>(`/summary?month=${month}`)
@@ -35,9 +38,9 @@ export function HomePage() {
           <h1>Início</h1>
           <p className="muted">Resumo do mês selecionado.</p>
         </div>
-        <Link className="btn primary" to="/transacoes">
+        <button type="button" className="btn primary" onClick={() => setCreating(true)}>
           Nova transação
-        </Link>
+        </button>
       </div>
 
       {summary.isPending ? (
@@ -76,12 +79,13 @@ export function HomePage() {
             <div className="donut-placeholder skeleton" />
           ) : !data ? (
             <p className="error">Não foi possível carregar o resumo.</p>
-          ) : data.byCategory.length === 0 ? (
-            <p className="empty">Nenhuma despesa neste mês. Comece registrando uma transação.</p>
+          ) : data.incomeCents === 0 && data.expenseCents === 0 ? (
+            <p className="empty">Nenhuma movimentação neste mês. Comece registrando uma transação.</p>
           ) : (
             <div className="donut-layout">
               <Donut
-                total={data.expenseCents}
+                incomeCents={data.incomeCents}
+                expenseCents={data.expenseCents}
                 items={data.byCategory.map((row) => ({
                   name: row.name,
                   color: row.color,
@@ -96,6 +100,13 @@ export function HomePage() {
                     <span className="legend-value">{formatBRL(row.expenseCents)}</span>
                   </li>
                 ))}
+                <li>
+                  <span className="swatch" style={{ background: "var(--donut-free)" }} />
+                  <span className="legend-name">Disponível</span>
+                  <span className="legend-value">
+                    {formatBRL(Math.max(data.incomeCents - data.expenseCents, 0))}
+                  </span>
+                </li>
               </ul>
             </div>
           )}
@@ -129,6 +140,8 @@ export function HomePage() {
           )}
         </section>
       </div>
+
+      {creating && <TransactionModal onClose={() => setCreating(false)} />}
     </div>
   );
 }
