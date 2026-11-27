@@ -188,18 +188,24 @@ docker run --rm -p 8080:8080 `
   minhas-financas:local
 ```
 
-O build roda `npm ci` + `vite build`, copia o SPA para `src/main/resources/static`, empacota com Maven e entrega um JRE Alpine sem privilégios.
+O build roda `npm ci` + `vite build`, copia o SPA para `src/main/resources/static`, empacota com Maven e entrega um JRE glibc sem privilégios. Alpine não serve: a lib nativa do grpc-netty (tcnative) usada pelo Firestore causa SIGSEGV em musl no CPU do Render.
 
 ## Deploy no Render
 
-1. Suba o repositório no GitHub (`GerenciadorJava`).
-2. No Render: **New → Blueprint**, aponte para o repositório e aceite `render.yaml`.
-3. Preencha os segredos no painel: `FIREBASE_SERVICE_ACCOUNT_B64`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET`.
-4. Os redirecionamentos OAuth já registrados no Google Cloud são:
+Repositório: `https://github.com/kaiolopes02/GerenciadorJava`. Serviço já criado via API:
+
+- URL: `https://minhas-financas-r4ha.onrender.com`
+- Painel: `https://dashboard.render.com/web/srv-dc4u52mi0phs73bl87rg`
+- Saúde: `https://minhas-financas-r4ha.onrender.com/api/v1/health`
+
+O subdomínio ganhou o sufixo `r4ha` porque `minhas-financas.onrender.com` já existe. Por isso o redirect OAuth de produção precisa ser cadastrado no Google Cloud com a URL real:
+
+1. Google Cloud Console → APIs e serviços → Credenciais → o cliente OAuth do projeto → **URIs de redirecionamento autorizados**:
    - `http://localhost:8080/api/v1/auth/google/callback`
-   - `https://minhas-financas.onrender.com/api/v1/auth/google/callback`
-5. Publique o app OAuth (modo "Em produção") para permitir login real.
-6. Confira `https://minhas-financas.onrender.com/api/v1/health`.
+   - `https://minhas-financas-r4ha.onrender.com/api/v1/auth/google/callback`
+2. Publique o app OAuth (modo "Em produção") para permitir login real.
+3. Variáveis de ambiente do serviço: `SPRING_PROFILES_ACTIVE=prod`, `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_B64`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `PUBLIC_BASE_URL`, `ALLOWED_ORIGINS`, `SESSION_SECRET`, `ANON_RETENTION_DAYS=90`.
+4. Confira `https://minhas-financas-r4ha.onrender.com/api/v1/health`.
 
 ## Limitações conhecidas
 

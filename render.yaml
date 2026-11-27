@@ -13,7 +13,9 @@ services:
       - key: FIREBASE_PROJECT_ID
         value: gerenciadorjava-financas
       - key: PUBLIC_BASE_URL
-        value: https://minhas-financas.onrender.com
+        value: https://minhas-financas-r4ha.onrender.com
+      - key: ALLOWED_ORIGINS
+        value: https://minhas-financas-r4ha.onrender.com
       - key: ANON_RETENTION_DAYS
         value: "90"
       - key: RATE_LIMIT_ANON_HOUR
