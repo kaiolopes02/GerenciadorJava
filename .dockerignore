@@ -1,0 +1,15 @@
+.git
+.gitignore
+.codegraph
+.tools
+.idea
+.vscode
+target
+**/target
+frontend/node_modules
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+loadtest
+secrets
+*.md

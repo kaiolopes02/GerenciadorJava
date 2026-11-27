@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// Deny-all permanent. O servidor acessa o Firestore apenas com o Admin SDK,
+// que ignora estas regras. Nenhum cliente do navegador fala com o Firestore.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

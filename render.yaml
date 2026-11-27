@@ -1,0 +1,36 @@
+services:
+  - type: web
+    name: minhas-financas
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: FIREBASE_PROJECT_ID
+        value: gerenciadorjava-financas
+      - key: PUBLIC_BASE_URL
+        value: https://minhas-financas.onrender.com
+      - key: ANON_RETENTION_DAYS
+        value: "90"
+      - key: RATE_LIMIT_ANON_HOUR
+        value: "5"
+      - key: RATE_LIMIT_ANON_DAY
+        value: "20"
+      - key: RATE_LIMIT_WRITE_MINUTE
+        value: "240"
+      - key: COOKIE_NAME
+        value: __Host-session
+      - key: LGPD_CONTACT
+        value: kaiolopes2003@gmail.com
+      - key: FIREBASE_SERVICE_ACCOUNT_B64
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: SESSION_SECRET
+        sync: false

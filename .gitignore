@@ -1,0 +1,36 @@
+# secrets
+secrets/*
+!secrets/README.md
+
+# tooling
+.tools/
+.codegraph/
+.superpowers/
+
+# java
+target/
+*.class
+*.log
+
+# node
+node_modules/
+dist/
+dist-ssr/
+.vite/
+playwright-report/
+test-results/
+blob-report/
+
+# env
+.env
+.env.*
+!.env.example
+
+# editors / os
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# artefatos de teste
+frontend/e2e-results.json

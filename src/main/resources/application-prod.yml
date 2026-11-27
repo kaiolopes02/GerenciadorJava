@@ -1,0 +1,14 @@
+app:
+  session:
+    cookie-name: __Host-session
+    secure: true
+  trust-proxy: true
+
+server:
+  forward-headers-strategy: native
+
+logging:
+  level:
+    root: INFO
+    com.minhasfinancas: INFO
+    org.springframework.web: WARN

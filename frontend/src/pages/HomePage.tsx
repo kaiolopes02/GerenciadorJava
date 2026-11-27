@@ -1,0 +1,134 @@
+import { useQuery } from "@tanstack/react-query";
+import type { Category, Summary, Transaction } from "../api";
+import { api } from "../api";
+import { CardSkeleton, ListSkeleton } from "../components/Skeleton";
+import { Donut } from "../components/Donut";
+import { useMonth } from "../month";
+import { dateLabel, formatBRL } from "../format";
+import { Link } from "react-router-dom";
+
+export function HomePage() {
+  const { month } = useMonth();
+  const summary = useQuery({
+    queryKey: ["summary", month],
+    queryFn: () => api<Summary>(`/summary?month=${month}`)
+  });
+  const transactions = useQuery({
+    queryKey: ["transactions", month, "all"],
+    queryFn: () => api<{ items: Transaction[] }>(`/transactions?month=${month}`)
+  });
+  const categories = useQuery({
+    queryKey: ["categories"],
+    queryFn: () => api<{ items: Category[] }>("/categories")
+  });
+
+  const categoryName = (id?: string) =>
+    categories.data?.items.find((category) => category.id === id)?.name ?? "Sem categoria";
+
+  const recent = (transactions.data?.items ?? []).slice(0, 6);
+  const data = summary.data;
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1>Início</h1>
+          <p className="muted">Resumo do mês selecionado.</p>
+        </div>
+        <Link className="btn primary" to="/transacoes">
+          Nova transação
+        </Link>
+      </div>
+
+      {summary.isPending ? (
+        <div className="grid cols-3">
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
+      ) : !data ? (
+        <div className="card error">Não foi possível carregar o resumo.</div>
+      ) : (
+        <div className="grid cols-3">
+          <div className="card stat">
+            <span className="muted">Entradas</span>
+            <strong className="value income">{formatBRL(data.incomeCents)}</strong>
+          </div>
+          <div className="card stat">
+            <span className="muted">Saídas</span>
+            <strong className="value expense">{formatBRL(data.expenseCents)}</strong>
+          </div>
+          <div className="card stat">
+            <span className="muted">Saldo</span>
+            <strong className={data.balanceCents >= 0 ? "value income" : "value expense"}>
+              {formatBRL(data.balanceCents)}
+            </strong>
+          </div>
+        </div>
+      )}
+
+      <div className="grid cols-2">
+        <section className="card">
+          <header className="card-head">
+            <h2>Despesas por categoria</h2>
+          </header>
+          {summary.isPending ? (
+            <div className="donut-placeholder skeleton" />
+          ) : !data ? (
+            <p className="error">Não foi possível carregar o resumo.</p>
+          ) : data.byCategory.length === 0 ? (
+            <p className="empty">Nenhuma despesa neste mês. Comece registrando uma transação.</p>
+          ) : (
+            <div className="donut-layout">
+              <Donut
+                total={data.expenseCents}
+                items={data.byCategory.map((row) => ({
+                  name: row.name,
+                  color: row.color,
+                  value: row.expenseCents
+                }))}
+              />
+              <ul className="legend">
+                {data.byCategory.map((row) => (
+                  <li key={row.categoryId ?? "none"}>
+                    <span className="swatch" style={{ background: row.color }} />
+                    <span className="legend-name">{row.name}</span>
+                    <span className="legend-value">{formatBRL(row.expenseCents)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+
+        <section className="card">
+          <header className="card-head">
+            <h2>Últimas transações</h2>
+            <Link className="link" to="/transacoes">ver todas</Link>
+          </header>
+          {transactions.isPending ? (
+            <ListSkeleton />
+          ) : recent.length === 0 ? (
+            <p className="empty">Sem transações neste mês.</p>
+          ) : (
+            <ul className="list">
+              {recent.map((tx) => (
+                <li className="row" key={tx.id}>
+                  <div className="row-main">
+                    <span className="row-title">{tx.description}</span>
+                    <span className="muted small">
+                      {dateLabel(tx.date)} · {categoryName(tx.categoryId)}
+                    </span>
+                  </div>
+                  <span className={tx.type === "income" ? "amount income" : "amount expense"}>
+                    {tx.type === "income" ? "+" : "−"} {formatBRL(tx.amountCents)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

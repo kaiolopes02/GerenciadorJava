@@ -1,0 +1,114 @@
+package com.minhasfinancas;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.Map;
+
+import static com.minhasfinancas.TestSupport.JSON;
+import static org.assertj.core.api.Assertions.assertThat;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class GoalDebtApiTest {
+
+    @Autowired
+    MockMvc mvc;
+
+    @Test
+    void goalAccumulatesDeposits() throws Exception {
+        String session = TestSupport.anonymous(mvc);
+        String goalId = JSON.readTree(TestSupport.post(mvc, session, "/api/v1/goals", Map.of(
+                "name", "Reserva", "targetCents", 100000, "deadline", "2027-06-30"))
+                .getContentAsString()).get("id").asText();
+
+        assertThat(TestSupport.post(mvc, session, "/api/v1/goals/" + goalId + "/deposits", Map.of(
+                "amountCents", 25000, "date", "2026-11-10", "note", "Mês 1")).getStatus()).isEqualTo(201);
+        assertThat(TestSupport.post(mvc, session, "/api/v1/goals/" + goalId + "/deposits", Map.of(
+                "amountCents", 15000, "date", "2026-11-20")).getStatus()).isEqualTo(201);
+
+        JsonNode goal = JSON.readTree(TestSupport.get(mvc, session, "/api/v1/goals").getContentAsString())
+                .get("items").get(0);
+        assertThat(goal.get("depositedCents").asLong()).isEqualTo(40000);
+        assertThat(goal.get("depositCount").asInt()).isEqualTo(2);
+        assertThat(goal.get("targetCents").asLong()).isEqualTo(100000);
+    }
+
+    @Test
+    void deletingGoalRemovesDeposits() throws Exception {
+        String session = TestSupport.anonymous(mvc);
+        String goalId = JSON.readTree(TestSupport.post(mvc, session, "/api/v1/goals", Map.of(
+                "name", "Viagem", "targetCents", 50000)).getContentAsString()).get("id").asText();
+        TestSupport.post(mvc, session, "/api/v1/goals/" + goalId + "/deposits", Map.of(
+                "amountCents", 1000, "date", "2026-11-10"));
+        assertThat(TestSupport.delete(mvc, session, "/api/v1/goals/" + goalId).getStatus()).isEqualTo(204);
+        assertThat(TestSupport.get(mvc, session, "/api/v1/goals").getContentAsString()).doesNotContain("Viagem");
+    }
+
+    @Test
+    void debtPaymentsReduceRemaining() throws Exception {
+        String session = TestSupport.anonymous(mvc);
+        String debtId = JSON.readTree(TestSupport.post(mvc, session, "/api/v1/debts", Map.of(
+                "name", "Cartão", "kind", "payable", "totalCents", 200000, "dueDate", "2026-12-10"))
+                .getContentAsString()).get("id").asText();
+
+        TestSupport.post(mvc, session, "/api/v1/debts/" + debtId + "/payments", Map.of(
+                "amountCents", 50000, "date", "2026-11-15"));
+
+        JsonNode debt = JSON.readTree(TestSupport.get(mvc, session, "/api/v1/debts?kind=payable").getContentAsString())
+                .get("items").get(0);
+        assertThat(debt.get("paidCents").asLong()).isEqualTo(50000);
+        assertThat(debt.get("remainingCents").asLong()).isEqualTo(150000);
+        assertThat(debt.get("settled").asBoolean()).isFalse();
+
+        TestSupport.post(mvc, session, "/api/v1/debts/" + debtId + "/payments", Map.of(
+                "amountCents", 150000, "date", "2026-11-20"));
+        JsonNode settled = JSON.readTree(TestSupport.get(mvc, session, "/api/v1/debts").getContentAsString())
+                .get("items").get(0);
+        assertThat(settled.get("remainingCents").asLong()).isZero();
+        assertThat(settled.get("settled").asBoolean()).isTrue();
+    }
+
+    @Test
+    void debtTabsAreFilteredByKind() throws Exception {
+        String session = TestSupport.anonymous(mvc);
+        TestSupport.post(mvc, session, "/api/v1/debts", Map.of(
+                "name", "Devo", "kind", "payable", "totalCents", 100));
+        TestSupport.post(mvc, session, "/api/v1/debts", Map.of(
+                "name", "Recebo", "kind", "receivable", "totalCents", 200));
+
+        JsonNode payable = JSON.readTree(TestSupport.get(mvc, session, "/api/v1/debts?kind=payable").getContentAsString())
+                .get("items");
+        assertThat(payable).hasSize(1);
+        assertThat(payable.get(0).get("name").asText()).isEqualTo("Devo");
+    }
+
+    @Test
+    void foreignGoalAndDebtAreNotFound() throws Exception {
+        String owner = TestSupport.anonymous(mvc);
+        String attacker = TestSupport.anonymous(mvc);
+        String goalId = JSON.readTree(TestSupport.post(mvc, owner, "/api/v1/goals", Map.of(
+                "name", "Privado", "targetCents", 1000)).getContentAsString()).get("id").asText();
+        String debtId = JSON.readTree(TestSupport.post(mvc, owner, "/api/v1/debts", Map.of(
+                "name", "Privada", "kind", "payable", "totalCents", 1000)).getContentAsString()).get("id").asText();
+
+        assertThat(TestSupport.post(mvc, attacker, "/api/v1/goals/" + goalId + "/deposits", Map.of(
+                "amountCents", 100, "date", "2026-11-10")).getStatus()).isEqualTo(404);
+        assertThat(TestSupport.post(mvc, attacker, "/api/v1/debts/" + debtId + "/payments", Map.of(
+                "amountCents", 100, "date", "2026-11-10")).getStatus()).isEqualTo(404);
+        assertThat(TestSupport.delete(mvc, attacker, "/api/v1/goals/" + goalId).getStatus()).isEqualTo(404);
+    }
+
+    @Test
+    void invalidDebtKindIsRejected() throws Exception {
+        String session = TestSupport.anonymous(mvc);
+        assertThat(TestSupport.post(mvc, session, "/api/v1/debts", Map.of(
+                "name", "X", "kind", "outro", "totalCents", 100)).getStatus()).isEqualTo(400);
+    }
+}

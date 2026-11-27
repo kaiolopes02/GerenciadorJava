@@ -1,0 +1,52 @@
+server:
+  port: ${PORT:8080}
+  compression:
+    enabled: true
+    mime-types: application/json,text/html,text/css,application/javascript
+  error:
+    include-message: never
+    include-stacktrace: never
+
+spring:
+  application:
+    name: minhas-financas
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  web:
+    resources:
+      static-locations: classpath:/static/,file:./frontend/dist/
+      cache:
+        cachecontrol:
+          max-age: 1h
+  jackson:
+    default-property-inclusion: non_null
+
+app:
+  public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
+  allowed-origins: ${ALLOWED_ORIGINS:http://localhost:8080,http://localhost:5173}
+  trust-proxy: ${TRUST_PROXY:false}
+  store: ${APP_STORE:firestore}
+  lgpd-contact: ${LGPD_CONTACT:kaiolopes2003@gmail.com}
+  session:
+    cookie-name: ${COOKIE_NAME:fin-session}
+    secure: ${COOKIE_SECURE:false}
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+  firebase:
+    project-id: ${FIREBASE_PROJECT_ID:gerenciadorjava-financas}
+    credentials-base64: ${FIREBASE_SERVICE_ACCOUNT_B64:}
+    credentials-file: ${FIREBASE_SERVICE_ACCOUNT_FILE:./secrets/firebase-service-account.local.json}
+  retention:
+    anonymous-days: ${ANON_RETENTION_DAYS:90}
+  rate-limit:
+    anon-per-hour: ${RATE_LIMIT_ANON_HOUR:5}
+    anon-per-day: ${RATE_LIMIT_ANON_DAY:20}
+    write-per-minute: ${RATE_LIMIT_WRITE_MINUTE:240}
+
+logging:
+  level:
+    root: INFO
+    com.minhasfinancas: INFO

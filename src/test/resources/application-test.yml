@@ -1,0 +1,18 @@
+spring:
+  main:
+    banner-mode: off
+
+app:
+  store: memory
+  rate-limit:
+    anon-per-hour: 1000
+    anon-per-day: 1000
+    write-per-minute: 10000
+  google:
+    client-id: test-client
+    client-secret: test-secret
+
+logging:
+  level:
+    root: WARN
+    com.minhasfinancas: WARN
