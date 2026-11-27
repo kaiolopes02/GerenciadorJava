@@ -121,13 +121,18 @@ class TransactionApiTest {
     }
 
     @Test
-    void categoryOfAnotherUserIsRejected() throws Exception {
-        String owner = TestSupport.anonymous(mvc);
+    void categoryOfAnotherUserIsRejected() throws Exception {        String owner = TestSupport.anonymous(mvc);
         String other = TestSupport.anonymous(mvc);
         String foreignCategory = categoryId(other);
         int status = TestSupport.post(mvc, owner, "/api/v1/transactions", Map.of(
                 "date", "2026-11-05", "description", "X", "amountCents", 100,
                 "type", "expense", "categoryId", foreignCategory)).getStatus();
         assertThat(status).isEqualTo(404);
+    }
+
+    @Test
+    void unknownApiPathIs404Not500() throws Exception {
+        String session = TestSupport.anonymous(mvc);
+        assertThat(TestSupport.delete(mvc, session, "/api/v1/transactions/").getStatus()).isEqualTo(404);
     }
 }
