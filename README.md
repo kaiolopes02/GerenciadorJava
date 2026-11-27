@@ -123,13 +123,13 @@ $env:FIRESTORE_EMULATOR_HOST = "127.0.0.1:8090"
 
 ## Testes
 
-### Backend (35 testes)
+### Backend (36 testes)
 
 ```powershell
 .\mvnw.cmd test
 ```
 
-Cobre: cookie endurecido, sessão obrigatória, CSRF ausente/estrangeiro/trocado, Origin inválido, logout, IDOR em transações/metas/dívidas, resumo em centavos, filtro de mês, filtro combinado tipo+categoria, parcelas, validação, CRUD, depósitos, pagamentos parciais e quitação, dívidas por aba, exportar→prévia Excel, exportar→importar JSON, importação idempotente, apagar dados/conta, rate limit (anônimo e escrita), retenção LGPD, OAuth com primeira migração e mesclagem.
+Cobre: cookie endurecido, sessão obrigatória, CSRF ausente/estrangeiro/trocado, Origin inválido, logout, IDOR em transações/metas/dívidas, resumo em centavos, filtro de mês, filtro combinado tipo+categoria, parcelas, validação, CRUD, depósitos, pagamentos parciais e quitação, dívidas por aba, exportar→prévia Excel, exportar→importar JSON, importação idempotente, apagar dados/conta, rate limit (anônimo e escrita), retenção LGPD, OAuth com primeira migração e mesclagem, caminho inexistente responde 404.
 
 ### Frontend
 
