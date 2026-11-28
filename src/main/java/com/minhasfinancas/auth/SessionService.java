@@ -21,8 +21,8 @@ public class SessionService {
 
     static final Duration ANON_IDLE = Duration.ofDays(7);
     static final Duration ANON_ABSOLUTE = Duration.ofDays(30);
-    static final Duration GOOGLE_IDLE = Duration.ofHours(8);
-    static final Duration GOOGLE_ABSOLUTE = Duration.ofDays(7);
+    static final Duration GOOGLE_IDLE = Duration.ofDays(7);
+    static final Duration GOOGLE_ABSOLUTE = Duration.ofDays(30);
 
     private static final Duration CACHE_TTL = Duration.ofSeconds(15);
     private static final Duration TOUCH_EVERY = Duration.ofSeconds(60);
