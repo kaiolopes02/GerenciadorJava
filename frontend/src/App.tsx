@@ -30,9 +30,9 @@ export function App() {
   const [mergeText, setMergeText] = useState("");
   const [mergeError, setMergeError] = useState("");
 
-  const load = () => {
+  const load = (fresh = false) => {
     setPhase("loading");
-    resetCsrf();
+    if (fresh) resetCsrf();
     bootstrapSession()
       .then((data) => {
         setUser(data);
@@ -71,7 +71,9 @@ export function App() {
     return (
       <div className="boot">
         <div className="boot-card">
-          <span className="boot-mark">MF</span>
+          <span className="boot-mark">
+            <img src="/icons/favicon.svg" alt="" width={48} height={48} />
+          </span>
           <h1>Minhas Finanças</h1>
           <div className="skeleton" style={{ width: "60%", height: "0.8rem" }} />
           <div className="skeleton" style={{ width: "40%", height: "0.8rem" }} />
@@ -91,7 +93,7 @@ export function App() {
         <div className="boot-card">
           <h1>Não foi possível abrir a sessão</h1>
           <p className="muted">Verifique a conexão e tente de novo.</p>
-          <button type="button" className="btn primary" onClick={load}>Tentar novamente</button>
+          <button type="button" className="btn primary" onClick={() => load(true)}>Tentar novamente</button>
         </div>
       </div>
     );
@@ -103,7 +105,12 @@ export function App() {
         {notice && (
           <div className="toast" role="status">
             {notice}
-            <button type="button" className="icon-btn" onClick={() => setNotice("")} aria-label="Fechar">×</button>
+            <button type="button" className="icon-btn" onClick={() => setNotice("")} aria-label="Fechar">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
           </div>
         )}
         <Routes>

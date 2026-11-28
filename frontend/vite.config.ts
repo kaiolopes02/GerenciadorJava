@@ -7,7 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["icons/apple-touch-icon.png", "icons/favicon.svg"],
+      includeAssets: ["icons/apple-touch-icon.png", "icons/favicon.svg", "fonts/*.woff2"],
       manifest: {
         name: "Minhas Finanças",
         short_name: "Finanças",
@@ -16,12 +16,12 @@ export default defineConfig({
         start_url: "/",
         scope: "/",
         display: "standalone",
-        background_color: "#f4f8f6",
-        theme_color: "#047857",
+        background_color: "#F5F8F6",
+        theme_color: "#067A55",
         icons: [
-          { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-          { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-          { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
+          { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
         ]
       },
       workbox: {
@@ -38,7 +38,9 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/api": "http://localhost:8080"
+      "/api":
+        (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
+          ?.VITE_API_PROXY ?? "http://localhost:8080"
     }
   }
 });

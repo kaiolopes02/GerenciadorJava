@@ -1,9 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-test.beforeEach(async ({ page }) => {
-  // window.confirm de exclusão: aceitar sempre nos testes.
-  page.on("dialog", (dialog) => dialog.accept());
-});
+async function isMobile(page: import("@playwright/test").Page) {
+  return page.evaluate(() => window.innerWidth < 1024);
+}
 
 async function waitForApp(page: import("@playwright/test").Page) {
   await page.goto("/");
@@ -40,14 +39,43 @@ async function createTransaction(
   await expect(modal).toBeHidden();
 }
 
-test("sessão anônima carrega as cinco áreas", async ({ page }) => {
+test("sessão anônima carrega as áreas principais", async ({ page }) => {
   await waitForApp(page);
   const nav = page.getByRole("navigation", { name: "Seções" }).first();
   await expect(nav.getByRole("link", { name: /Início/ })).toBeVisible();
   await expect(nav.getByRole("link", { name: /Transações/ })).toBeVisible();
   await expect(nav.getByRole("link", { name: /Objetivos/ })).toBeVisible();
-  await expect(nav.getByRole("link", { name: /Dívidas/ })).toBeVisible();
-  await expect(nav.getByRole("link", { name: /Configurações/ })).toBeVisible();
+
+  if (await isMobile(page)) {
+    await page.getByRole("button", { name: "Mais opções" }).click();
+    const more = page.getByRole("dialog", { name: "Mais" });
+    await expect(more.getByRole("link", { name: /Dívidas/ })).toBeVisible();
+    await expect(more.getByRole("link", { name: /Configurações/ })).toBeVisible();
+  } else {
+    await expect(nav.getByRole("link", { name: /Dívidas/ })).toBeVisible();
+    await expect(nav.getByRole("link", { name: /Configurações/ })).toBeVisible();
+  }
+});
+
+test("mobile: barra inferior com + central e sheet Mais pelo teclado", async ({ page }) => {
+  await page.goto("/");
+  test.skip(!(await isMobile(page)), "layout desktop usa sidebar");
+
+  const nav = page.getByRole("navigation", { name: "Seções" }).first();
+  await expect(nav.locator(".nav-fab")).toBeVisible();
+  await expect(nav.getByRole("link", { name: /Início/ })).toBeVisible();
+  await expect(nav.getByRole("link", { name: /Objetivos/ })).toBeVisible();
+
+  const more = page.getByRole("button", { name: "Mais opções" });
+  await more.focus();
+  await page.keyboard.press("Enter");
+  const sheet = page.getByRole("dialog", { name: "Mais" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("link", { name: /Dívidas/ })).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(more).toBeFocused();
 });
 
 test("cria transação e atualiza resumo, filtros e exclusão", async ({ page }) => {
@@ -77,6 +105,8 @@ test("cria transação e atualiza resumo, filtros e exclusão", async ({ page })
   await expect(page.getByText("Mercado E2E")).toBeVisible();
 
   await page.getByRole("button", { name: "Apagar" }).click();
+  const confirm = page.getByRole("alertdialog", { name: "Apagar transação" });
+  await confirm.getByRole("button", { name: "Excluir" }).click();
   await expect(page.getByText("Nenhuma transação neste mês. Use “Nova transação” para começar.")).toBeVisible();
 });
 
@@ -121,11 +151,12 @@ test("categorias e pagamento seguem o tipo da transação", async ({ page }) => 
   await page.keyboard.press("Escape");
 });
 
-test("botão flutuante abre nova transação e some nas configurações", async ({ page }) => {
+test("atalho de nova transação abre modal e some nas configurações", async ({ page }) => {
   await page.goto("/objetivos");
   await expect(page.getByRole("heading", { name: "Objetivos", level: 1 })).toBeVisible();
 
-  const fab = page.locator(".fab");
+  const mobile = await isMobile(page);
+  const fab = mobile ? page.locator(".nav-fab") : page.locator(".fab");
   await expect(fab).toBeVisible();
   await fab.click();
   const modal = page.getByRole("dialog", { name: "Nova transação" });
@@ -137,7 +168,12 @@ test("botão flutuante abre nova transação e some nas configurações", async 
 
   await page.goto("/configuracoes");
   await expect(page.getByRole("heading", { name: "Configurações", level: 1 })).toBeVisible();
-  await expect(page.locator(".fab")).toHaveCount(0);
+  if (mobile) {
+    // No celular o + continua na barra inferior; no desktop o atalho flutuante some.
+    await expect(page.locator(".nav-fab")).toBeVisible();
+  } else {
+    await expect(page.locator(".fab")).toHaveCount(0);
+  }
 });
 
 test("donut compromete o percentual da receita", async ({ page }) => {

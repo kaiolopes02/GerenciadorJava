@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Plus, TrendingDown, TrendingUp } from "lucide-react";
 import type { Category, Summary, Transaction } from "../api";
 import { api } from "../api";
 import { CardSkeleton, ListSkeleton } from "../components/Skeleton";
@@ -27,6 +28,8 @@ export function HomePage() {
 
   const categoryName = (id?: string) =>
     categories.data?.items.find((category) => category.id === id)?.name ?? "Sem categoria";
+  const categoryColor = (id?: string) =>
+    categories.data?.items.find((category) => category.id === id)?.color ?? "var(--muted)";
 
   const recent = (transactions.data?.items ?? []).slice(0, 6);
   const data = summary.data;
@@ -39,6 +42,7 @@ export function HomePage() {
           <p className="muted">Resumo do mês selecionado.</p>
         </div>
         <button type="button" className="btn primary" onClick={() => setCreating(true)}>
+          <Plus aria-hidden="true" />
           Nova transação
         </button>
       </div>
@@ -64,11 +68,17 @@ export function HomePage() {
           </div>
           <div className="grid cols-2">
             <div className="card stat">
-              <span className="muted">Entradas</span>
+              <div className="stat-head">
+                <span className="stat-icon up"><TrendingUp aria-hidden="true" /></span>
+                <span className="muted">Entradas</span>
+              </div>
               <strong className="value income">{formatBRL(data.incomeCents)}</strong>
             </div>
             <div className="card stat">
-              <span className="muted">Saídas</span>
+              <div className="stat-head">
+                <span className="stat-icon down"><TrendingDown aria-hidden="true" /></span>
+                <span className="muted">Saídas</span>
+              </div>
               <strong className="value expense">{formatBRL(data.expenseCents)}</strong>
             </div>
           </div>
@@ -130,6 +140,9 @@ export function HomePage() {
             <ul className="list">
               {recent.map((tx) => (
                 <li className="row" key={tx.id}>
+                  <span className="avatar" aria-hidden="true" style={{ background: categoryColor(tx.categoryId) }}>
+                    {tx.description.trim().charAt(0)}
+                  </span>
                   <div className="row-main">
                     <span className="row-title">{tx.description}</span>
                     <span className="muted small">
