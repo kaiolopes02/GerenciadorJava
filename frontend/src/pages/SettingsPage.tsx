@@ -160,7 +160,7 @@ export function SettingsPage({ user }: { user: User }) {
         {user.kind === "google" ? (
           <div className="stack">
             <p>
-              Conectado com <strong>{user.email}</strong>. Sessão dura 8 horas de inatividade.
+              Conectado com <strong>{user.email}</strong>. Sessão dura 7 dias de inatividade, com limite de 30 dias.
             </p>
             <div>
               <button type="button" className="btn ghost" onClick={() => logout.mutate()}>
