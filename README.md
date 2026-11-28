@@ -123,7 +123,7 @@ $env:FIRESTORE_EMULATOR_HOST = "127.0.0.1:8090"
 
 ## Testes
 
-### Backend (36 testes)
+### Backend (38 testes)
 
 ```powershell
 .\mvnw.cmd test
@@ -139,7 +139,7 @@ npm run typecheck
 npm run build
 ```
 
-### E2E (Playwright, 10 cenários × 4 perfis = 40 testes)
+### E2E (Playwright, 18 cenários × 4 perfis = 72 testes)
 
 ```powershell
 cd frontend
@@ -148,7 +148,7 @@ npx playwright test
 
 Perfis: Chromium, Firefox, WebKit e iPhone 13 (mobile). O `playwright.config.ts` sobe o jar com `APP_STORE=memory` e limites de rate elevados; se já houver servidor em `localhost:8080`, ele reutiliza.
 
-Resultado da última execução: **40/40 aprovados**, incluindo o fluxo completo contra Docker + emulador Firestore.
+Resultado da última execução: **72/72 aprovados**, incluindo o fluxo completo contra Docker + emulador Firestore.
 
 ### Carga (Gatling)
 

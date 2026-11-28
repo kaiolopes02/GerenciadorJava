@@ -6,6 +6,7 @@ import com.minhasfinancas.store.Docs;
 import com.minhasfinancas.store.Store;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -102,6 +103,45 @@ public class DebtService {
         store.put(PAYMENTS, id, doc);
         doc.put("id", id);
         return doc;
+    }
+
+    public Map<String, Object> setPaidTotal(String ownerId, String debtId, Long totalCents) {
+        owned(ownerId, debtId);
+        long total = Validation.nonNegativeCents(totalCents, "totalCents");
+        List<Map<String, Object>> payments = payments(ownerId, debtId);
+        long current = payments.stream().mapToLong(p -> Docs.lng(p, "amountCents")).sum();
+        long diff = total - current;
+
+        if (diff > 0) {
+            if (payments.isEmpty()) {
+                pay(ownerId, debtId, diff, LocalDate.now().toString(), null);
+            } else {
+                Map<String, Object> last = payments.get(payments.size() - 1);
+                changeAmount(last, Docs.lng(last, "amountCents") + diff);
+            }
+        } else if (diff < 0) {
+            long remaining = -diff;
+            for (int i = payments.size() - 1; i >= 0 && remaining > 0; i--) {
+                Map<String, Object> item = payments.get(i);
+                long amount = Docs.lng(item, "amountCents");
+                if (amount <= remaining) {
+                    store.delete(PAYMENTS, Docs.str(item, "id"));
+                    remaining -= amount;
+                } else {
+                    changeAmount(item, amount - remaining);
+                    remaining = 0;
+                }
+            }
+        }
+        return Map.of("paidCents", total);
+    }
+
+    private void changeAmount(Map<String, Object> doc, long amountCents) {
+        String id = Docs.str(doc, "id");
+        doc.remove("id");
+        doc.put("amountCents", amountCents);
+        doc.put("updatedAt", Validation.now());
+        store.put(PAYMENTS, id, doc);
     }
 
     public void deletePayment(String ownerId, String debtId, String paymentId) {

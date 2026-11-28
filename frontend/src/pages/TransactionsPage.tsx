@@ -19,6 +19,19 @@ export function TransactionsPage() {
     queryFn: () => api<{ items: Category[] }>("/categories")
   });
 
+  const visibleCategories = (categories.data?.items ?? []).filter(
+    (category) => !type || category.kind === type || category.kind === "both"
+  );
+  const chooseType = (next: string) => {
+    setType(next);
+    const fits =
+      !next ||
+      (categories.data?.items.some(
+        (category) => category.id === categoryId && (category.kind === next || category.kind === "both")
+      ) ?? true);
+    if (!fits) setCategoryId("");
+  };
+
   const params = new URLSearchParams({ month });
   if (type) params.set("type", type);
   if (categoryId) params.set("categoryId", categoryId);
@@ -68,7 +81,7 @@ export function TransactionsPage() {
               key={option.value || "all"}
               type="button"
               className={type === option.value ? "seg active" : "seg"}
-              onClick={() => setType(option.value)}
+              onClick={() => chooseType(option.value)}
             >
               {option.label}
             </button>
@@ -80,7 +93,7 @@ export function TransactionsPage() {
           onChange={(event) => setCategoryId(event.target.value)}
         >
           <option value="">Todas as categorias</option>
-          {categories.data?.items.map((category) => (
+          {visibleCategories.map((category) => (
             <option key={category.id} value={category.id}>{category.name}</option>
           ))}
         </select>

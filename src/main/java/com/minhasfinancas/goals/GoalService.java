@@ -6,6 +6,7 @@ import com.minhasfinancas.store.Docs;
 import com.minhasfinancas.store.Store;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -93,6 +94,45 @@ public class GoalService {
         store.put(DEPOSITS, id, doc);
         doc.put("id", id);
         return doc;
+    }
+
+    public Map<String, Object> setDepositedTotal(String ownerId, String goalId, Long totalCents) {
+        owned(ownerId, goalId);
+        long total = Validation.nonNegativeCents(totalCents, "totalCents");
+        List<Map<String, Object>> deposits = deposits(ownerId, goalId);
+        long current = deposits.stream().mapToLong(d -> Docs.lng(d, "amountCents")).sum();
+        long diff = total - current;
+
+        if (diff > 0) {
+            if (deposits.isEmpty()) {
+                deposit(ownerId, goalId, diff, LocalDate.now().toString(), null);
+            } else {
+                Map<String, Object> last = deposits.get(deposits.size() - 1);
+                changeAmount(last, Docs.lng(last, "amountCents") + diff);
+            }
+        } else if (diff < 0) {
+            long remaining = -diff;
+            for (int i = deposits.size() - 1; i >= 0 && remaining > 0; i--) {
+                Map<String, Object> item = deposits.get(i);
+                long amount = Docs.lng(item, "amountCents");
+                if (amount <= remaining) {
+                    store.delete(DEPOSITS, Docs.str(item, "id"));
+                    remaining -= amount;
+                } else {
+                    changeAmount(item, amount - remaining);
+                    remaining = 0;
+                }
+            }
+        }
+        return Map.of("depositedCents", total);
+    }
+
+    private void changeAmount(Map<String, Object> doc, long amountCents) {
+        String id = Docs.str(doc, "id");
+        doc.remove("id");
+        doc.put("amountCents", amountCents);
+        doc.put("updatedAt", Validation.now());
+        store.put(DEPOSITS, id, doc);
     }
 
     public void deleteDeposit(String ownerId, String goalId, String depositId) {

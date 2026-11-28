@@ -53,11 +53,14 @@ test("sessão anônima carrega as cinco áreas", async ({ page }) => {
 test("cria transação e atualiza resumo, filtros e exclusão", async ({ page }) => {
   await waitForApp(page);
 
+  await expect(page.locator(".page > .card").first()).toHaveClass(/balance-card/);
+  await expect(page.locator(".balance-card")).toContainText("Saldo do mês");
+
   await createTransaction(page, { description: "Mercado E2E", amount: "123,45" });
   await expect(page.getByText("Mercado E2E")).toBeVisible();
 
   await page.getByRole("link", { name: /Início/ }).first().click();
-  await expect(page.locator(".stat").filter({ hasText: "Saídas" })).toContainText(/123,45/);
+  await expect(page.locator(".stat:not(.balance-card)").filter({ hasText: "Saídas" })).toContainText(/123,45/);
   await expect(page.locator(".list").getByText("Mercado E2E")).toBeVisible();
 
   await page.getByRole("link", { name: /Transações/ }).first().click();
@@ -66,6 +69,9 @@ test("cria transação e atualiza resumo, filtros e exclusão", async ({ page })
 
   await page.getByRole("group", { name: "Tipo" }).getByRole("button", { name: "Entradas" }).click();
   await expect(page.getByText("Nenhuma transação com esses filtros neste mês.")).toBeVisible();
+  const categoryFilter = page.getByLabel("Categoria");
+  await expect(categoryFilter.getByRole("option", { name: "Salário" })).toHaveCount(1);
+  await expect(categoryFilter.getByRole("option", { name: "Moradia" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Limpar filtros" }).click();
   await expect(page.getByText("Mercado E2E")).toBeVisible();
@@ -91,6 +97,28 @@ test("modal abre na Home e parcelas só aparecem no crédito", async ({ page }) 
 
   await page.keyboard.press("Escape");
   await expect(modal).toBeHidden();
+});
+
+test("categorias e pagamento seguem o tipo da transação", async ({ page }) => {
+  await waitForApp(page);
+  const modal = await openNewTransaction(page);
+  const categories = modal.getByLabel("Categoria");
+
+  await expect(categories.getByRole("option", { name: "Moradia" })).toHaveCount(1);
+  await expect(categories.getByRole("option", { name: "Salário" })).toHaveCount(0);
+
+  await modal.getByLabel("Tipo").selectOption("income");
+  await expect(modal.getByLabel("Forma de pagamento")).toHaveCount(0);
+  await expect(modal.getByLabel("Parcelas")).toHaveCount(0);
+  await expect(categories.getByRole("option", { name: "Salário" })).toHaveCount(1);
+  await expect(categories.getByRole("option", { name: "Moradia" })).toHaveCount(0);
+
+  await modal.getByLabel("Tipo").selectOption("expense");
+  await expect(modal.getByLabel("Forma de pagamento")).toBeVisible();
+  await expect(categories.getByRole("option", { name: "Moradia" })).toHaveCount(1);
+  await expect(categories.getByRole("option", { name: "Salário" })).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
 });
 
 test("botão flutuante abre nova transação e some nas configurações", async ({ page }) => {
@@ -183,6 +211,93 @@ test("objetivo recebe depósito e mostra progresso", async ({ page }) => {
   await card.getByRole("button", { name: /Histórico/ }).click();
   const history = page.getByRole("dialog", { name: /Depósitos/ });
   await expect(history.getByText(/250,00/)).toBeVisible();
+});
+
+test("edita valor de objetivo e dívida", async ({ page }) => {
+  await page.goto("/objetivos");
+  await page.getByRole("button", { name: "Novo objetivo" }).click();
+  const goalModal = page.getByRole("dialog", { name: "Novo objetivo" });
+  await goalModal.getByLabel("Nome").fill("Reserva Edit");
+  await goalModal.getByLabel("Meta (R$)").fill("1.000,00");
+  await goalModal.getByRole("button", { name: "Salvar" }).click();
+  await expect(goalModal).toBeHidden();
+
+  const goalCard = page.locator("article.goal").filter({ hasText: "Reserva Edit" });
+  await goalCard.getByRole("button", { name: "Editar meta" }).click();
+  const goalEdit = page.getByRole("dialog", { name: "Editar valor do objetivo" });
+  await expect(goalEdit.getByLabel("Meta (R$)")).toHaveValue("1000,00");
+  await goalEdit.getByLabel("Meta (R$)").fill("1.500,00");
+  await goalEdit.getByRole("button", { name: "Salvar" }).click();
+  await expect(goalEdit).toBeHidden();
+  await expect(goalCard).toContainText(/R\$\s*1\.500,00/);
+
+  await page.goto("/dividas");
+  await page.getByRole("button", { name: "Nova dívida" }).click();
+  const debtModal = page.getByRole("dialog", { name: "Nova dívida a pagar" });
+  await debtModal.getByLabel("Nome").fill("Cartão Edit");
+  await debtModal.getByLabel("Valor total (R$)").fill("200,00");
+  await debtModal.getByRole("button", { name: "Salvar" }).click();
+  await expect(debtModal).toBeHidden();
+
+  const debtCard = page.locator("article.debt").filter({ hasText: "Cartão Edit" });
+  await debtCard.getByRole("button", { name: "Editar total" }).click();
+  const debtEdit = page.getByRole("dialog", { name: "Editar valor da dívida" });
+  await expect(debtEdit.getByLabel("Valor total (R$)")).toHaveValue("200,00");
+  await debtEdit.getByLabel("Valor total (R$)").fill("250,00");
+  await debtEdit.getByRole("button", { name: "Salvar" }).click();
+  await expect(debtEdit).toBeHidden();
+  await expect(debtCard).toContainText(/R\$\s*250,00/);
+});
+
+test("edita total depositado e pago", async ({ page }) => {
+  await page.goto("/objetivos");
+  await page.getByRole("button", { name: "Novo objetivo" }).click();
+  const goalModal = page.getByRole("dialog", { name: "Novo objetivo" });
+  await goalModal.getByLabel("Nome").fill("Reserva Total");
+  await goalModal.getByLabel("Meta (R$)").fill("1.000,00");
+  await goalModal.getByRole("button", { name: "Salvar" }).click();
+  await expect(goalModal).toBeHidden();
+
+  const goalCard = page.locator("article.goal").filter({ hasText: "Reserva Total" });
+  await goalCard.getByRole("button", { name: "Depositar" }).click();
+  const deposit = page.getByRole("dialog", { name: /Depositar em Reserva Total/ });
+  await deposit.getByLabel("Valor (R$)").fill("250,00");
+  await deposit.getByRole("button", { name: "Depositar" }).click();
+  await expect(deposit).toBeHidden();
+
+  await goalCard.getByRole("button", { name: "Editar depositado" }).click();
+  const goalTotal = page.getByRole("dialog", { name: "Editar valor depositado" });
+  await expect(goalTotal.getByLabel("Depositado (R$)")).toHaveValue("250,00");
+  await goalTotal.getByLabel("Depositado (R$)").fill("400,00");
+  await goalTotal.getByRole("button", { name: "Salvar" }).click();
+  await expect(goalTotal).toBeHidden();
+  await expect(goalCard.locator(".pill")).toHaveText("40%");
+  await expect(goalCard).toContainText(/R\$\s*400,00/);
+
+  await page.goto("/dividas");
+  await page.getByRole("button", { name: "Nova dívida" }).click();
+  const debtModal = page.getByRole("dialog", { name: "Nova dívida a pagar" });
+  await debtModal.getByLabel("Nome").fill("Cartão Total");
+  await debtModal.getByLabel("Valor total (R$)").fill("200,00");
+  await debtModal.getByRole("button", { name: "Salvar" }).click();
+  await expect(debtModal).toBeHidden();
+
+  const debtCard = page.locator("article.debt").filter({ hasText: "Cartão Total" });
+  await debtCard.getByRole("button", { name: "Registrar pagamento" }).click();
+  const payment = page.getByRole("dialog", { name: /Pagamento/ });
+  await payment.getByLabel("Valor (R$)").fill("50,00");
+  await payment.getByRole("button", { name: "Registrar" }).click();
+  await expect(payment).toBeHidden();
+
+  await debtCard.getByRole("button", { name: "Editar pago" }).click();
+  const debtPaid = page.getByRole("dialog", { name: "Editar valor pago" });
+  await expect(debtPaid.getByLabel("Pago (R$)")).toHaveValue("50,00");
+  await debtPaid.getByLabel("Pago (R$)").fill("150,00");
+  await debtPaid.getByRole("button", { name: "Salvar" }).click();
+  await expect(debtPaid).toBeHidden();
+  await expect(debtCard.locator(".pill")).toHaveText("75%");
+  await expect(debtCard).toContainText(/Pago R\$\s*150,00/);
+  await expect(debtCard).toContainText(/restante R\$\s*50,00/);
 });
 
 test("dívida aceita pagamento parcial e quita", async ({ page }) => {

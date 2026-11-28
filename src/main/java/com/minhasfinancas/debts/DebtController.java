@@ -30,6 +30,8 @@ public class DebtController {
 
     public record PaymentRequest(Long amountCents, String date, String note) {}
 
+    public record TotalRequest(Long totalCents) {}
+
     @GetMapping
     public Map<String, Object> list(@RequestAttribute("auth") AuthContext auth,
                                     @RequestParam(required = false) String kind) {
@@ -67,6 +69,13 @@ public class DebtController {
                                                    @RequestBody PaymentRequest body) {
         return ResponseEntity.status(201)
                 .body(debts.pay(auth.userId(), id, body.amountCents(), body.date(), body.note()));
+    }
+
+    @PutMapping("/{id}/payments/total")
+    public Map<String, Object> setPaidTotal(@RequestAttribute("auth") AuthContext auth,
+                                            @PathVariable String id,
+                                            @RequestBody TotalRequest body) {
+        return debts.setPaidTotal(auth.userId(), id, body.totalCents());
     }
 
     @DeleteMapping("/{id}/payments/{paymentId}")

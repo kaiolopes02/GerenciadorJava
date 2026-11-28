@@ -4,6 +4,10 @@ export function formatBRL(cents: number): string {
   return brl.format((cents || 0) / 100);
 }
 
+export function amountInput(cents: number): string {
+  return ((cents || 0) / 100).toFixed(2).replace(".", ",");
+}
+
 export function parseBRL(value: string): number | null {
   const cleaned = value.replace(/[^\d,.-]/g, "").trim();
   if (!cleaned) return null;

@@ -4,7 +4,7 @@ import type { Deposit, Goal } from "../api";
 import { api } from "../api";
 import { CardSkeleton } from "../components/Skeleton";
 import { Modal } from "../components/Modal";
-import { formatBRL, fullDateLabel, parseBRL, percent, todayISO } from "../format";
+import { amountInput, formatBRL, fullDateLabel, parseBRL, percent, todayISO } from "../format";
 
 export function GoalsPage() {
   const queryClient = useQueryClient();
@@ -16,6 +16,10 @@ export function GoalsPage() {
   const [depositAmount, setDepositAmount] = useState("");
   const [depositDate, setDepositDate] = useState(todayISO());
   const [historyFor, setHistoryFor] = useState<Goal | null>(null);
+  const [editFor, setEditFor] = useState<Goal | null>(null);
+  const [goalValue, setGoalValue] = useState("");
+  const [editTotalFor, setEditTotalFor] = useState<Goal | null>(null);
+  const [depositedValue, setDepositedValue] = useState("");
   const [error, setError] = useState("");
 
   const goals = useQuery({
@@ -51,6 +55,47 @@ export function GoalsPage() {
       setGoalDeadline("");
       setError("");
       invalidate();
+    },
+    onError: (err: Error) => setError(err.message)
+  });
+
+  const edit = useMutation({
+    mutationFn: async () => {
+      const targetCents = parseBRL(goalValue);
+      if (!targetCents) throw new Error("Informe o valor da meta.");
+      return api(`/goals/${editFor?.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          name: editFor?.name,
+          targetCents,
+          deadline: editFor?.deadline ?? null
+        })
+      });
+    },
+    onSuccess: () => {
+      setEditFor(null);
+      setGoalValue("");
+      setError("");
+      invalidate();
+    },
+    onError: (err: Error) => setError(err.message)
+  });
+
+  const editDeposited = useMutation({
+    mutationFn: async () => {
+      const totalCents = parseBRL(depositedValue);
+      if (totalCents === null) throw new Error("Informe o valor depositado.");
+      return api(`/goals/${editTotalFor?.id}/deposits/total`, {
+        method: "PUT",
+        body: JSON.stringify({ totalCents })
+      });
+    },
+    onSuccess: () => {
+      setEditTotalFor(null);
+      setDepositedValue("");
+      setError("");
+      invalidate();
+      queryClient.invalidateQueries({ queryKey: ["deposits"] });
     },
     onError: (err: Error) => setError(err.message)
   });
@@ -127,6 +172,22 @@ export function GoalsPage() {
                   <button type="button" className="btn small" onClick={() => { setError(""); setDepositFor(goal); }}>
                     Depositar
                   </button>
+                  <button type="button" className="btn ghost small" aria-label="Editar meta"
+                    onClick={() => {
+                      setError("");
+                      setGoalValue(amountInput(goal.targetCents));
+                      setEditFor(goal);
+                    }}>
+                    Meta
+                  </button>
+                  <button type="button" className="btn ghost small" aria-label="Editar depositado"
+                    onClick={() => {
+                      setError("");
+                      setDepositedValue(amountInput(goal.depositedCents));
+                      setEditTotalFor(goal);
+                    }}>
+                    Depositado
+                  </button>
                   <button type="button" className="btn ghost small" onClick={() => setHistoryFor(goal)}>
                     Histórico ({goal.depositCount})
                   </button>
@@ -189,6 +250,45 @@ export function GoalsPage() {
             <div className="form-actions">
               <button type="button" className="btn ghost" onClick={() => setDepositFor(null)}>Cancelar</button>
               <button type="submit" className="btn primary" disabled={deposit.isPending}>Depositar</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {editTotalFor && (
+        <Modal title="Editar valor depositado" onClose={() => setEditTotalFor(null)}>
+          <form className="form" onSubmit={(event) => { event.preventDefault(); editDeposited.mutate(); }}>
+            <label>
+              Depositado (R$)
+              <input type="text" inputMode="decimal" required placeholder="0,00" value={depositedValue}
+                onChange={(event) => setDepositedValue(event.target.value)} />
+            </label>
+            <p className="muted small">O total é ajustado nos depósitos mais recentes.</p>
+            {error && <p className="error">{error}</p>}
+            <div className="form-actions">
+              <button type="button" className="btn ghost" onClick={() => setEditTotalFor(null)}>Cancelar</button>
+              <button type="submit" className="btn primary" disabled={editDeposited.isPending}>
+                {editDeposited.isPending ? "Salvando…" : "Salvar"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {editFor && (
+        <Modal title="Editar valor do objetivo" onClose={() => setEditFor(null)}>
+          <form className="form" onSubmit={(event) => { event.preventDefault(); edit.mutate(); }}>
+            <label>
+              Meta (R$)
+              <input type="text" inputMode="decimal" required placeholder="0,00" value={goalValue}
+                onChange={(event) => setGoalValue(event.target.value)} />
+            </label>
+            {error && <p className="error">{error}</p>}
+            <div className="form-actions">
+              <button type="button" className="btn ghost" onClick={() => setEditFor(null)}>Cancelar</button>
+              <button type="submit" className="btn primary" disabled={edit.isPending}>
+                {edit.isPending ? "Salvando…" : "Salvar"}
+              </button>
             </div>
           </form>
         </Modal>

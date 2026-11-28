@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Category, Transaction } from "../api";
 import { api } from "../api";
-import { parseBRL, todayISO } from "../format";
+import { amountInput, parseBRL, todayISO } from "../format";
 import { Modal } from "./Modal";
 
 interface FormState {
@@ -41,7 +41,7 @@ function formFromTransaction(transaction: Transaction): FormState {
   return {
     date: transaction.date,
     description: transaction.description,
-    amount: (transaction.amountCents / 100).toFixed(2).replace(".", ","),
+    amount: amountInput(transaction.amountCents),
     type: transaction.type,
     categoryId: transaction.categoryId ?? "",
     paymentMethod: transaction.paymentMethod,
@@ -68,7 +68,17 @@ export function TransactionModal({
     queryFn: () => api<{ items: Category[] }>("/categories")
   });
 
-  const showInstallments = !transaction && form.paymentMethod === "credit";
+  const visibleCategories = (categories.data?.items ?? []).filter(
+    (category) => category.kind === form.type || category.kind === "both"
+  );
+  const categoryFits = (categoryId: string, type: "income" | "expense") =>
+    !categoryId ||
+    (categories.data?.items.some(
+      (category) => category.id === categoryId && (category.kind === type || category.kind === "both")
+    ) ?? true);
+
+  const showInstallments =
+    !transaction && form.type === "expense" && form.paymentMethod === "credit";
 
   const save = useMutation({
     mutationFn: async (state: FormState) => {
@@ -80,7 +90,7 @@ export function TransactionModal({
         amountCents,
         type: state.type,
         categoryId: state.categoryId || null,
-        paymentMethod: state.paymentMethod,
+        paymentMethod: state.type === "expense" ? state.paymentMethod : "pix",
         note: state.note || null,
         installments: showInstallments ? Number(state.installments) || 1 : 1
       };
@@ -115,7 +125,16 @@ export function TransactionModal({
           <label>
             Tipo
             <select value={form.type}
-              onChange={(event) => setForm({ ...form, type: event.target.value as "income" | "expense" })}>
+              onChange={(event) => {
+                const type = event.target.value as "income" | "expense";
+                setForm({
+                  ...form,
+                  type,
+                  categoryId: categoryFits(form.categoryId, type) ? form.categoryId : "",
+                  paymentMethod: type === "expense" ? form.paymentMethod : "pix",
+                  installments: type === "expense" ? form.installments : "1"
+                });
+              }}>
               <option value="expense">Saída</option>
               <option value="income">Entrada</option>
             </select>
@@ -137,37 +156,39 @@ export function TransactionModal({
             <select value={form.categoryId}
               onChange={(event) => setForm({ ...form, categoryId: event.target.value })}>
               <option value="">Sem categoria</option>
-              {categories.data?.items.map((category) => (
+              {visibleCategories.map((category) => (
                 <option key={category.id} value={category.id}>{category.name}</option>
               ))}
             </select>
           </label>
         </div>
-        <div className="form-row">
-          <label>
-            Forma de pagamento
-            <select value={form.paymentMethod}
-              onChange={(event) => {
-                const paymentMethod = event.target.value;
-                setForm({
-                  ...form,
-                  paymentMethod,
-                  installments: paymentMethod === "credit" ? form.installments : "1"
-                });
-              }}>
-              {payments.map((payment) => (
-                <option key={payment.value} value={payment.value}>{payment.label}</option>
-              ))}
-            </select>
-          </label>
-          {showInstallments && (
+        {form.type === "expense" && (
+          <div className="form-row">
             <label>
-              Parcelas
-              <input type="number" min={1} max={48} value={form.installments}
-                onChange={(event) => setForm({ ...form, installments: event.target.value })} />
+              Forma de pagamento
+              <select value={form.paymentMethod}
+                onChange={(event) => {
+                  const paymentMethod = event.target.value;
+                  setForm({
+                    ...form,
+                    paymentMethod,
+                    installments: paymentMethod === "credit" ? form.installments : "1"
+                  });
+                }}>
+                {payments.map((payment) => (
+                  <option key={payment.value} value={payment.value}>{payment.label}</option>
+                ))}
+              </select>
             </label>
-          )}
-        </div>
+            {showInstallments && (
+              <label>
+                Parcelas
+                <input type="number" min={1} max={48} value={form.installments}
+                  onChange={(event) => setForm({ ...form, installments: event.target.value })} />
+              </label>
+            )}
+          </div>
+        )}
         <label>
           Observação
           <input type="text" maxLength={300} value={form.note}

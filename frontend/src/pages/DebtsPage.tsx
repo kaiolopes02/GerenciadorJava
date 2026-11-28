@@ -4,7 +4,7 @@ import type { Debt, Payment } from "../api";
 import { api } from "../api";
 import { CardSkeleton } from "../components/Skeleton";
 import { Modal } from "../components/Modal";
-import { formatBRL, fullDateLabel, parseBRL, percent, todayISO } from "../format";
+import { amountInput, formatBRL, fullDateLabel, parseBRL, percent, todayISO } from "../format";
 
 type Tab = "payable" | "receivable";
 
@@ -19,6 +19,10 @@ export function DebtsPage() {
   const [amount, setAmount] = useState("");
   const [payDate, setPayDate] = useState(todayISO());
   const [historyFor, setHistoryFor] = useState<Debt | null>(null);
+  const [editFor, setEditFor] = useState<Debt | null>(null);
+  const [debtValue, setDebtValue] = useState("");
+  const [editPaidFor, setEditPaidFor] = useState<Debt | null>(null);
+  const [paidValue, setPaidValue] = useState("");
   const [error, setError] = useState("");
 
   const debts = useQuery({
@@ -50,6 +54,48 @@ export function DebtsPage() {
       setDueDate("");
       setError("");
       invalidate();
+    },
+    onError: (err: Error) => setError(err.message)
+  });
+
+  const edit = useMutation({
+    mutationFn: async () => {
+      const totalCents = parseBRL(debtValue);
+      if (!totalCents) throw new Error("Informe o valor total.");
+      return api(`/debts/${editFor?.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          name: editFor?.name,
+          kind: editFor?.kind,
+          totalCents,
+          dueDate: editFor?.dueDate ?? null
+        })
+      });
+    },
+    onSuccess: () => {
+      setEditFor(null);
+      setDebtValue("");
+      setError("");
+      invalidate();
+    },
+    onError: (err: Error) => setError(err.message)
+  });
+
+  const editPaid = useMutation({
+    mutationFn: async () => {
+      const totalCents = parseBRL(paidValue);
+      if (totalCents === null) throw new Error("Informe o valor pago.");
+      return api(`/debts/${editPaidFor?.id}/payments/total`, {
+        method: "PUT",
+        body: JSON.stringify({ totalCents })
+      });
+    },
+    onSuccess: () => {
+      setEditPaidFor(null);
+      setPaidValue("");
+      setError("");
+      invalidate();
+      queryClient.invalidateQueries({ queryKey: ["payments"] });
     },
     onError: (err: Error) => setError(err.message)
   });
@@ -136,8 +182,25 @@ export function DebtsPage() {
                   {debt.dueDate ? ` · vence ${fullDateLabel(debt.dueDate)}` : ""}
                 </p>
                 <div className="card-actions">
-                  <button type="button" className="btn small" onClick={() => { setError(""); setPayFor(debt); }}>
-                    Registrar pagamento
+                  <button type="button" className="btn small" aria-label="Registrar pagamento"
+                    onClick={() => { setError(""); setPayFor(debt); }}>
+                    Pagar
+                  </button>
+                  <button type="button" className="btn ghost small" aria-label="Editar total"
+                    onClick={() => {
+                      setError("");
+                      setDebtValue(amountInput(debt.totalCents));
+                      setEditFor(debt);
+                    }}>
+                    Total
+                  </button>
+                  <button type="button" className="btn ghost small" aria-label="Editar pago"
+                    onClick={() => {
+                      setError("");
+                      setPaidValue(amountInput(debt.paidCents));
+                      setEditPaidFor(debt);
+                    }}>
+                    Pago
                   </button>
                   <button type="button" className="btn ghost small" onClick={() => setHistoryFor(debt)}>
                     Histórico ({debt.paymentCount})
@@ -176,6 +239,45 @@ export function DebtsPage() {
             <div className="form-actions">
               <button type="button" className="btn ghost" onClick={() => setCreating(false)}>Cancelar</button>
               <button type="submit" className="btn primary" disabled={create.isPending}>Salvar</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {editFor && (
+        <Modal title="Editar valor da dívida" onClose={() => setEditFor(null)}>
+          <form className="form" onSubmit={(event) => { event.preventDefault(); edit.mutate(); }}>
+            <label>
+              Valor total (R$)
+              <input type="text" inputMode="decimal" required placeholder="0,00" value={debtValue}
+                onChange={(event) => setDebtValue(event.target.value)} />
+            </label>
+            {error && <p className="error">{error}</p>}
+            <div className="form-actions">
+              <button type="button" className="btn ghost" onClick={() => setEditFor(null)}>Cancelar</button>
+              <button type="submit" className="btn primary" disabled={edit.isPending}>
+                {edit.isPending ? "Salvando…" : "Salvar"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {editPaidFor && (
+        <Modal title="Editar valor pago" onClose={() => setEditPaidFor(null)}>
+          <form className="form" onSubmit={(event) => { event.preventDefault(); editPaid.mutate(); }}>
+            <label>
+              Pago (R$)
+              <input type="text" inputMode="decimal" required placeholder="0,00" value={paidValue}
+                onChange={(event) => setPaidValue(event.target.value)} />
+            </label>
+            <p className="muted small">O total é ajustado nos pagamentos mais recentes.</p>
+            {error && <p className="error">{error}</p>}
+            <div className="form-actions">
+              <button type="button" className="btn ghost" onClick={() => setEditPaidFor(null)}>Cancelar</button>
+              <button type="submit" className="btn primary" disabled={editPaid.isPending}>
+                {editPaid.isPending ? "Salvando…" : "Salvar"}
+              </button>
             </div>
           </form>
         </Modal>

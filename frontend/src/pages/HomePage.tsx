@@ -44,30 +44,35 @@ export function HomePage() {
       </div>
 
       {summary.isPending ? (
-        <div className="grid cols-3">
+        <div className="stack">
           <CardSkeleton />
-          <CardSkeleton />
-          <CardSkeleton />
+          <div className="grid cols-2">
+            <CardSkeleton />
+            <CardSkeleton />
+          </div>
         </div>
       ) : !data ? (
         <div className="card error">Não foi possível carregar o resumo.</div>
       ) : (
-        <div className="grid cols-3">
-          <div className="card stat">
-            <span className="muted">Entradas</span>
-            <strong className="value income">{formatBRL(data.incomeCents)}</strong>
-          </div>
-          <div className="card stat">
-            <span className="muted">Saídas</span>
-            <strong className="value expense">{formatBRL(data.expenseCents)}</strong>
-          </div>
-          <div className="card stat">
-            <span className="muted">Saldo</span>
+        <>
+          <div className="card stat balance-card">
+            <span className="stat-label">Saldo do mês</span>
             <strong className={data.balanceCents >= 0 ? "value income" : "value expense"}>
               {formatBRL(data.balanceCents)}
             </strong>
+            <span className="muted small">Entradas menos saídas</span>
           </div>
-        </div>
+          <div className="grid cols-2">
+            <div className="card stat">
+              <span className="muted">Entradas</span>
+              <strong className="value income">{formatBRL(data.incomeCents)}</strong>
+            </div>
+            <div className="card stat">
+              <span className="muted">Saídas</span>
+              <strong className="value expense">{formatBRL(data.expenseCents)}</strong>
+            </div>
+          </div>
+        </>
       )}
 
       <div className="grid cols-2">

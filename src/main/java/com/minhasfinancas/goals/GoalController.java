@@ -29,6 +29,8 @@ public class GoalController {
 
     public record DepositRequest(Long amountCents, String date, String note) {}
 
+    public record TotalRequest(Long totalCents) {}
+
     @GetMapping
     public Map<String, Object> list(@RequestAttribute("auth") AuthContext auth) {
         return Map.of("items", goals.list(auth.userId()));
@@ -65,6 +67,13 @@ public class GoalController {
                                                        @RequestBody DepositRequest body) {
         return ResponseEntity.status(201)
                 .body(goals.deposit(auth.userId(), id, body.amountCents(), body.date(), body.note()));
+    }
+
+    @PutMapping("/{id}/deposits/total")
+    public Map<String, Object> setDepositedTotal(@RequestAttribute("auth") AuthContext auth,
+                                                 @PathVariable String id,
+                                                 @RequestBody TotalRequest body) {
+        return goals.setDepositedTotal(auth.userId(), id, body.totalCents());
     }
 
     @DeleteMapping("/{id}/deposits/{depositId}")

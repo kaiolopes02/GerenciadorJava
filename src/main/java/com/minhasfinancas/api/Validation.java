@@ -43,6 +43,13 @@ public final class Validation {
         return value;
     }
 
+    public static long nonNegativeCents(Long value, String field) {
+        if (value == null) throw ApiException.badRequest(field + " é obrigatório.");
+        if (value < 0) throw ApiException.badRequest(field + " não pode ser negativo.");
+        if (value > 9_999_999_999L) throw ApiException.badRequest(field + " acima do limite.");
+        return value;
+    }
+
     public static String date(String value, String field) {
         if (value == null) throw ApiException.badRequest(field + " é obrigatório.");
         try {
