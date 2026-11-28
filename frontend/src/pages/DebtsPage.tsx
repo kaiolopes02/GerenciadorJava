@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import type { Debt, Payment } from "../api";
 import { api } from "../api";
 import { CardSkeleton } from "../components/Skeleton";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Modal } from "../components/Modal";
 import { amountInput, formatBRL, fullDateLabel, parseBRL, percent, todayISO } from "../format";
 
@@ -23,6 +25,8 @@ export function DebtsPage() {
   const [debtValue, setDebtValue] = useState("");
   const [editPaidFor, setEditPaidFor] = useState<Debt | null>(null);
   const [paidValue, setPaidValue] = useState("");
+  const [confirmDebt, setConfirmDebt] = useState<Debt | null>(null);
+  const [confirmPayment, setConfirmPayment] = useState<Payment | null>(null);
   const [error, setError] = useState("");
 
   const debts = useQuery({
@@ -141,6 +145,7 @@ export function DebtsPage() {
           <p className="muted">Pagamentos parciais atualizam o saldo restante.</p>
         </div>
         <button type="button" className="btn primary" onClick={() => { setError(""); setCreating(true); }}>
+          <Plus aria-hidden="true" />
           Nova dívida
         </button>
       </div>
@@ -206,9 +211,9 @@ export function DebtsPage() {
                     Histórico ({debt.paymentCount})
                   </button>
                   <button type="button" className="icon-btn danger" aria-label="Excluir dívida"
-                    onClick={() => {
-                      if (window.confirm(`Excluir “${debt.name}” e seus pagamentos?`)) remove.mutate(debt.id);
-                    }}>🗑</button>
+                    onClick={() => setConfirmDebt(debt)}>
+                    <Trash2 aria-hidden="true" />
+                  </button>
                 </div>
               </article>
             );
@@ -321,12 +326,40 @@ export function DebtsPage() {
                     <span className="muted small">{fullDateLabel(item.date)}</span>
                   </div>
                   <button type="button" className="icon-btn danger" aria-label="Excluir pagamento"
-                    onClick={() => removePayment.mutate(item)}>🗑</button>
+                    onClick={() => setConfirmPayment(item)}>
+                    <Trash2 aria-hidden="true" />
+                  </button>
                 </li>
               ))}
             </ul>
           )}
         </Modal>
+      )}
+
+      {confirmDebt && (
+        <ConfirmDialog
+          title="Excluir dívida"
+          message={`Excluir “${confirmDebt.name}” e seus pagamentos? Esta ação não pode ser desfeita.`}
+          pending={remove.isPending}
+          onClose={() => setConfirmDebt(null)}
+          onConfirm={() => {
+            remove.mutate(confirmDebt.id);
+            setConfirmDebt(null);
+          }}
+        />
+      )}
+
+      {confirmPayment && (
+        <ConfirmDialog
+          title="Excluir pagamento"
+          message={`Excluir o pagamento de ${formatBRL(confirmPayment.amountCents)}?`}
+          pending={removePayment.isPending}
+          onClose={() => setConfirmPayment(null)}
+          onConfirm={() => {
+            removePayment.mutate(confirmPayment);
+            setConfirmPayment(null);
+          }}
+        />
       )}
     </div>
   );

@@ -139,16 +139,30 @@ npm run typecheck
 npm run build
 ```
 
-### E2E (Playwright, 18 cenários × 4 perfis = 72 testes)
+### E2E (Playwright, 19 cenários × 4 perfis = 76 testes)
 
 ```powershell
 cd frontend
 npx playwright test
 ```
 
-Perfis: Chromium, Firefox, WebKit e iPhone 13 (mobile). O `playwright.config.ts` sobe o jar com `APP_STORE=memory` e limites de rate elevados; se já houver servidor em `localhost:8080`, ele reutiliza.
+Perfis: Chromium, Firefox, WebKit e iPhone 13 (mobile). O `playwright.config.ts` sobe o jar com `APP_STORE=memory` e limites de rate elevados; se já houver servidor em `localhost:8080`, ele reutiliza. Use `E2E_PORT` quando a 8080 estiver ocupada:
 
-Resultado da última execução: **72/72 aprovados**, incluindo o fluxo completo contra Docker + emulador Firestore.
+```powershell
+$env:E2E_PORT = "8092"
+npx playwright test
+```
+
+No `npm run dev`, o proxy da API aponta para `localhost:8080`. Para outra porta use `VITE_API_PROXY` e libere a origem no backend:
+
+```powershell
+$env:VITE_API_PROXY = "http://127.0.0.1:8092"
+$env:ALLOWED_ORIGINS = "http://localhost:5173"
+```
+
+Ícones do PWA são gerados a partir de `public/icons/favicon.svg` com `npm run icons`.
+
+Resultado da última execução: **73 aprovados, 3 ignorados** (o cenário de barra inferior só roda no perfil mobile).
 
 ### Carga (Gatling)
 

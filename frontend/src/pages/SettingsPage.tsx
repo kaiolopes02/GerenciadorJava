@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Monitor, Moon, Sun, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { User } from "../api";
 import { api, downloadFile, fetchBlob } from "../api";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Modal } from "../components/Modal";
 import { useTheme } from "../theme";
 import type { ThemeChoice } from "../theme";
@@ -25,6 +27,7 @@ export function SettingsPage({ user }: { user: User }) {
   const [error, setError] = useState("");
   const [danger, setDanger] = useState<"data" | "account" | null>(null);
   const [confirmation, setConfirmation] = useState("");
+  const [confirmCategory, setConfirmCategory] = useState<{ id: string; name: string } | null>(null);
 
   const categories = useQuery({
     queryKey: ["categories"],
@@ -184,18 +187,22 @@ export function SettingsPage({ user }: { user: User }) {
       <section className="card">
         <header className="card-head"><h2>Aparência</h2></header>
         <div className="segmented" role="radiogroup" aria-label="Tema">
-          {(["light", "dark", "auto"] as ThemeChoice[]).map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={choice === option}
-              className={choice === option ? "seg active" : "seg"}
-              onClick={() => setChoice(option)}
-            >
-              {option === "light" ? "Claro" : option === "dark" ? "Escuro" : "Automático"}
-            </button>
-          ))}
+          {(["light", "dark", "auto"] as ThemeChoice[]).map((option) => {
+            const Icon = option === "light" ? Sun : option === "dark" ? Moon : Monitor;
+            return (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={choice === option}
+                className={choice === option ? "seg active" : "seg"}
+                onClick={() => setChoice(option)}
+              >
+                <Icon aria-hidden="true" />
+                {option === "light" ? "Claro" : option === "dark" ? "Escuro" : "Automático"}
+              </button>
+            );
+          })}
         </div>
       </section>
 
@@ -206,11 +213,9 @@ export function SettingsPage({ user }: { user: User }) {
             <span className="chip" key={category.id}>
               {category.name}
               <button type="button" className="chip-x" aria-label={`Remover ${category.name}`}
-                onClick={() => {
-                  if (window.confirm(`Remover a categoria “${category.name}”? As transações ficam sem categoria.`)) {
-                    removeCategory.mutate(category.id);
-                  }
-                }}>×</button>
+                onClick={() => setConfirmCategory(category)}>
+                <X aria-hidden="true" />
+              </button>
             </span>
           ))}
         </div>
@@ -358,6 +363,20 @@ export function SettingsPage({ user }: { user: User }) {
             </div>
           </div>
         </Modal>
+      )}
+
+      {confirmCategory && (
+        <ConfirmDialog
+          title="Remover categoria"
+          message={`Remover “${confirmCategory.name}”? As transações ficam sem categoria.`}
+          confirmLabel="Remover"
+          pending={removeCategory.isPending}
+          onClose={() => setConfirmCategory(null)}
+          onConfirm={() => {
+            removeCategory.mutate(confirmCategory.id);
+            setConfirmCategory(null);
+          }}
+        />
       )}
     </div>
   );

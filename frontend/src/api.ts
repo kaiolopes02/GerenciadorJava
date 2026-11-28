@@ -95,6 +95,7 @@ export class ApiError extends Error {
 
 let csrfToken = "";
 let csrfRequest: Promise<string> | null = null;
+let sessionRequest: Promise<User> | null = null;
 
 async function loadCsrf(): Promise<string> {
   const response = await fetch("/api/v1/auth/csrf", { credentials: "same-origin" });
@@ -152,7 +153,14 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await response.json()) as T;
 }
 
-export async function bootstrapSession(): Promise<User> {
+export function bootstrapSession(): Promise<User> {
+  // StrictMode monta o efeito duas vezes. Reusar a sessão em andamento e a já
+  // resolvida evita criar uma segunda sessão anônima e invalidar o CSRF em cache.
+  if (!sessionRequest) sessionRequest = loadSession();
+  return sessionRequest;
+}
+
+async function loadSession(): Promise<User> {
   try {
     return await api<User>("/auth/me");
   } catch (error) {
@@ -173,6 +181,8 @@ export async function bootstrapSession(): Promise<User> {
 
 export function resetCsrf() {
   csrfToken = "";
+  csrfRequest = null;
+  sessionRequest = null;
 }
 
 export async function fetchBlob(path: string, withCsrf = false): Promise<Blob> {

@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import type { Category, Transaction } from "../api";
 import { api } from "../api";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ListSkeleton } from "../components/Skeleton";
 import { TransactionModal } from "../components/TransactionModal";
 import { useMonth } from "../month";
@@ -13,6 +15,7 @@ export function TransactionsPage() {
   const [type, setType] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [form, setForm] = useState<{ transaction: Transaction | null } | null>(null);
+  const [removing, setRemoving] = useState<Transaction | null>(null);
 
   const categories = useQuery({
     queryKey: ["categories"],
@@ -53,6 +56,8 @@ export function TransactionsPage() {
 
   const categoryName = (id?: string) =>
     categories.data?.items.find((category) => category.id === id)?.name ?? "Sem categoria";
+  const categoryColor = (id?: string) =>
+    categories.data?.items.find((category) => category.id === id)?.color ?? "var(--muted)";
 
   const openEdit = (tx: Transaction) => setForm({ transaction: tx });
 
@@ -66,6 +71,7 @@ export function TransactionsPage() {
           <p className="muted">Filtros somam: tipo e categoria ao mesmo tempo.</p>
         </div>
         <button type="button" className="btn primary" onClick={() => setForm({ transaction: null })}>
+          <Plus aria-hidden="true" />
           Nova transação
         </button>
       </div>
@@ -120,23 +126,28 @@ export function TransactionsPage() {
           <ul className="list">
             {transactions.data.items.map((tx) => (
               <li className="row" key={tx.id}>
-                <div className="row-main">
+                <span className="avatar" aria-hidden="true" style={{ background: categoryColor(tx.categoryId) }}>
+                  {tx.description.trim().charAt(0)}
+                </span>
+                <button type="button" className="row-main row-button" onClick={() => openEdit(tx)}>
                   <span className="row-title">{tx.description}</span>
                   <span className="muted small">
                     {fullDateLabel(tx.date)} · {categoryName(tx.categoryId)} · {tx.paymentMethod}
                     {tx.installments > 1 ? ` · ${tx.installmentIndex}/${tx.installments}` : ""}
                   </span>
-                </div>
+                </button>
                 <span className={tx.type === "income" ? "amount income" : "amount expense"}>
                   {tx.type === "income" ? "+" : "−"} {formatBRL(tx.amountCents)}
                 </span>
                 <div className="row-actions">
-                  <button type="button" className="icon-btn" onClick={() => openEdit(tx)} aria-label="Editar">✎</button>
+                  <button type="button" className="icon-btn row-edit" onClick={() => openEdit(tx)} aria-label="Editar">
+                    <Pencil aria-hidden="true" />
+                  </button>
                   <button type="button" className="icon-btn danger"
-                    onClick={() => {
-                      if (window.confirm(`Apagar “${tx.description}”?`)) remove.mutate(tx.id);
-                    }}
-                    aria-label="Apagar">🗑</button>
+                    onClick={() => setRemoving(tx)}
+                    aria-label="Apagar">
+                    <Trash2 aria-hidden="true" />
+                  </button>
                 </div>
               </li>
             ))}
@@ -148,6 +159,19 @@ export function TransactionsPage() {
         <TransactionModal
           transaction={form.transaction}
           onClose={() => setForm(null)}
+        />
+      )}
+
+      {removing && (
+        <ConfirmDialog
+          title="Apagar transação"
+          message={`Apagar “${removing.description}”? Esta ação não pode ser desfeita.`}
+          pending={remove.isPending}
+          onClose={() => setRemoving(null)}
+          onConfirm={() => {
+            remove.mutate(removing.id);
+            setRemoving(null);
+          }}
         />
       )}
     </div>

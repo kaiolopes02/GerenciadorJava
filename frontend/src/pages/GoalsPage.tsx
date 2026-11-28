@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import type { Deposit, Goal } from "../api";
 import { api } from "../api";
 import { CardSkeleton } from "../components/Skeleton";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Modal } from "../components/Modal";
 import { amountInput, formatBRL, fullDateLabel, parseBRL, percent, todayISO } from "../format";
 
@@ -20,6 +22,8 @@ export function GoalsPage() {
   const [goalValue, setGoalValue] = useState("");
   const [editTotalFor, setEditTotalFor] = useState<Goal | null>(null);
   const [depositedValue, setDepositedValue] = useState("");
+  const [confirmGoal, setConfirmGoal] = useState<Goal | null>(null);
+  const [confirmDeposit, setConfirmDeposit] = useState<Deposit | null>(null);
   const [error, setError] = useState("");
 
   const goals = useQuery({
@@ -141,6 +145,7 @@ export function GoalsPage() {
           <p className="muted">Metas com depósitos e progresso.</p>
         </div>
         <button type="button" className="btn primary" onClick={() => { setError(""); setCreating(true); }}>
+          <Plus aria-hidden="true" />
           Novo objetivo
         </button>
       </div>
@@ -192,9 +197,9 @@ export function GoalsPage() {
                     Histórico ({goal.depositCount})
                   </button>
                   <button type="button" className="icon-btn danger" aria-label="Excluir objetivo"
-                    onClick={() => {
-                      if (window.confirm(`Excluir “${goal.name}” e seus depósitos?`)) remove.mutate(goal.id);
-                    }}>🗑</button>
+                    onClick={() => setConfirmGoal(goal)}>
+                    <Trash2 aria-hidden="true" />
+                  </button>
                 </div>
               </article>
             );
@@ -309,12 +314,40 @@ export function GoalsPage() {
                     <span className="muted small">{fullDateLabel(item.date)}</span>
                   </div>
                   <button type="button" className="icon-btn danger" aria-label="Excluir depósito"
-                    onClick={() => removeDeposit.mutate(item)}>🗑</button>
+                    onClick={() => setConfirmDeposit(item)}>
+                    <Trash2 aria-hidden="true" />
+                  </button>
                 </li>
               ))}
             </ul>
           )}
         </Modal>
+      )}
+
+      {confirmGoal && (
+        <ConfirmDialog
+          title="Excluir objetivo"
+          message={`Excluir “${confirmGoal.name}” e seus depósitos? Esta ação não pode ser desfeita.`}
+          pending={remove.isPending}
+          onClose={() => setConfirmGoal(null)}
+          onConfirm={() => {
+            remove.mutate(confirmGoal.id);
+            setConfirmGoal(null);
+          }}
+        />
+      )}
+
+      {confirmDeposit && (
+        <ConfirmDialog
+          title="Excluir depósito"
+          message={`Excluir o depósito de ${formatBRL(confirmDeposit.amountCents)}?`}
+          pending={removeDeposit.isPending}
+          onClose={() => setConfirmDeposit(null)}
+          onConfirm={() => {
+            removeDeposit.mutate(confirmDeposit);
+            setConfirmDeposit(null);
+          }}
+        />
       )}
     </div>
   );
