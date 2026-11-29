@@ -21,7 +21,12 @@ public class RateLimiter {
     private final Map<String, Deque<Long>> hits = new ConcurrentHashMap<>();
 
     public boolean allow(String key, int limit, Duration window) {
+        return allow(key, limit, window, 1);
+    }
+
+    public boolean allow(String key, int limit, Duration window, int cost) {
         if (limit <= 0) return true;
+        int units = Math.max(1, cost);
         long now = System.currentTimeMillis();
         long cutoff = now - window.toMillis();
         Deque<Long> deque = hits.computeIfAbsent(key, k -> new ArrayDeque<>());
@@ -29,8 +34,8 @@ public class RateLimiter {
             while (!deque.isEmpty() && deque.peekFirst() < cutoff) {
                 deque.pollFirst();
             }
-            if (deque.size() >= limit) return false;
-            deque.addLast(now);
+            if (deque.size() + units > limit) return false;
+            for (int i = 0; i < units; i++) deque.addLast(now);
         }
         if (hits.size() > MAX_KEYS) cleanup(cutoff);
         return true;

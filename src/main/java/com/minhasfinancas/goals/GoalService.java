@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,10 +28,16 @@ public class GoalService {
     public List<Map<String, Object>> list(String ownerId) {
         List<Map<String, Object>> goals = store.query(COLLECTION, Map.of("ownerId", ownerId),
                 null, null, null, "createdAt", true, null);
+        List<Map<String, Object>> allDeposits = store.query(DEPOSITS, Map.of("ownerId", ownerId),
+                null, null, null, "date", true, null);
+        Map<String, List<Map<String, Object>>> byGoal = new HashMap<>();
+        for (Map<String, Object> deposit : allDeposits) {
+            byGoal.computeIfAbsent(Docs.str(deposit, "goalId"), k -> new ArrayList<>()).add(deposit);
+        }
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> goal : goals) {
             String id = Docs.str(goal, "id");
-            List<Map<String, Object>> deposits = deposits(ownerId, id);
+            List<Map<String, Object>> deposits = byGoal.getOrDefault(id, List.of());
             long deposited = deposits.stream().mapToLong(d -> Docs.lng(d, "amountCents")).sum();
             Map<String, Object> row = new LinkedHashMap<>(goal);
             row.put("depositedCents", deposited);

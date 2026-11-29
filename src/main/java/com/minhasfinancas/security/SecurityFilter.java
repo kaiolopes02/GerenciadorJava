@@ -10,9 +10,12 @@ import com.minhasfinancas.config.AppProperties;
 import com.minhasfinancas.store.Docs;
 import com.minhasfinancas.store.Store;
 import jakarta.servlet.FilterChain;
+import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -36,6 +39,13 @@ public class SecurityFilter extends OncePerRequestFilter {
             "/api/v1/auth/google/callback");
     private static final Set<String> PUBLIC_POST = Set.of("/api/v1/auth/anonymous");
     private static final Set<String> UNSAFE = Set.of("POST", "PUT", "PATCH", "DELETE");
+    private static final long MAX_JSON_BODY = 8L * 1024 * 1024;
+
+    public static class PayloadTooLargeException extends IOException {
+        public PayloadTooLargeException() {
+            super("corpo acima do limite");
+        }
+    }
 
     private final SessionService sessions;
     private final CsrfService csrf;
@@ -58,7 +68,8 @@ public class SecurityFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         addSecurityHeaders(response, request);
-        String path = request.getRequestURI();
+        // Routing ignores matrix parameters; the gate must use the same path.
+        String path = request.getRequestURI().replaceAll(";[^/]*", "");
         String method = request.getMethod().toUpperCase(Locale.ROOT);
 
         if (!path.startsWith("/api/")) {
@@ -68,11 +79,22 @@ public class SecurityFilter extends OncePerRequestFilter {
 
         String ip = clientIp(request);
 
+        boolean jsonBody = UNSAFE.contains(method) && request.getContentType() != null
+                && request.getContentType().startsWith("application/json");
+
         try {
+            if (jsonBody && request.getContentLengthLong() > MAX_JSON_BODY) {
+                throw new ApiException(413, "payload_too_large", "Corpo da requisição acima do limite.");
+            }
             if ("POST".equals(method) && "/api/v1/auth/anonymous".equals(path)) {
                 if (!limiter.allow("anon:h:" + ip, props.rateLimit().anonPerHour(), Duration.ofHours(1))
                         || !limiter.allow("anon:d:" + ip, props.rateLimit().anonPerDay(), Duration.ofDays(1))) {
                     throw ApiException.tooManyRequests("Muitas contas criadas. Tente mais tarde.");
+                }
+            } else if ("GET".equals(method)
+                    && ("/api/v1/auth/google".equals(path) || "/api/v1/auth/google/callback".equals(path))) {
+                if (!limiter.allow("oauth:" + ip, props.rateLimit().writePerMinute(), Duration.ofMinutes(1))) {
+                    throw ApiException.tooManyRequests("Muitos logins. Aguarde um instante.");
                 }
             } else if (UNSAFE.contains(method)) {
                 if (!limiter.allow("write:" + ip, props.rateLimit().writePerMinute(), Duration.ofMinutes(1))) {
@@ -100,14 +122,22 @@ public class SecurityFilter extends OncePerRequestFilter {
                 throw ApiException.unauthorized();
             }
 
-            if (UNSAFE.contains(method) && !"/api/v1/auth/anonymous".equals(path)) {
+            if (auth != null && "GET".equals(method) && path.startsWith("/api/v1/backup/export")) {
+                if (!limiter.allow("export:" + auth.userId(), props.rateLimit().writePerMinute(),
+                        Duration.ofMinutes(1))) {
+                    throw ApiException.tooManyRequests("Muitas exportações. Aguarde um instante.");
+                }
+            }
+
+            if (UNSAFE.contains(method)) {
                 checkOrigin(request);
-                if (auth == null || !csrf.valid(auth.token(), request.getHeader("X-CSRF-Token"))) {
+                if (!"/api/v1/auth/anonymous".equals(path)
+                        && (auth == null || !csrf.valid(auth.token(), request.getHeader("X-CSRF-Token")))) {
                     throw new ApiException(403, "csrf", "Token CSRF ausente ou inválido.");
                 }
             }
 
-            chain.doFilter(request, response);
+            chain.doFilter(jsonBody ? limitedJsonBody(request) : request, response);
         } catch (ApiException ex) {
             response.setStatus(ex.status());
             response.setContentType("application/json; charset=utf-8");
@@ -117,6 +147,55 @@ public class SecurityFilter extends OncePerRequestFilter {
             error.put("message", ex.getMessage());
             mapper.writeValue(response.getOutputStream(), Map.of("error", error));
         }
+    }
+
+    // Content-Length is absent on chunked requests, so count the stream too.
+    private HttpServletRequest limitedJsonBody(HttpServletRequest request) {
+        return new HttpServletRequestWrapper(request) {
+            @Override
+            public ServletInputStream getInputStream() throws IOException {
+                ServletInputStream in = super.getInputStream();
+                return new ServletInputStream() {
+                    private long read;
+
+                    private void count(int n) throws IOException {
+                        if (n > 0) {
+                            read += n;
+                            if (read > MAX_JSON_BODY) throw new PayloadTooLargeException();
+                        }
+                    }
+
+                    @Override
+                    public int read() throws IOException {
+                        int b = in.read();
+                        count(b >= 0 ? 1 : 0);
+                        return b;
+                    }
+
+                    @Override
+                    public int read(byte[] buffer, int offset, int length) throws IOException {
+                        int n = in.read(buffer, offset, length);
+                        count(n);
+                        return n;
+                    }
+
+                    @Override
+                    public boolean isFinished() {
+                        return in.isFinished();
+                    }
+
+                    @Override
+                    public boolean isReady() {
+                        return in.isReady();
+                    }
+
+                    @Override
+                    public void setReadListener(ReadListener listener) {
+                        in.setReadListener(listener);
+                    }
+                };
+            }
+        };
     }
 
     private void checkOrigin(HttpServletRequest request) {

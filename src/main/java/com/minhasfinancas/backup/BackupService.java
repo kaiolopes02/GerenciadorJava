@@ -10,6 +10,7 @@ import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.openxml4j.util.ZipSecureFile;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,12 @@ public class BackupService {
             "transactions", "categories", "goals", "goalDeposits", "debts", "debtPayments");
     private static final int MAX_IMPORT_ITEMS = 20_000;
     private static final DateTimeFormatter BR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    static {
+        // XLSX parts are small; reject zip-bomb shaped uploads before the DOM is built.
+        ZipSecureFile.setMaxEntrySize(4L * 1024 * 1024);
+        ZipSecureFile.setMaxTextSize(4L * 1024 * 1024);
+    }
 
     private final Store store;
     private final CategoryService categories;
@@ -90,12 +97,15 @@ public class BackupService {
                 String id = Docs.str(doc, "id");
                 doc.remove("id");
                 doc.put("ownerId", ownerId);
-                if (id != null && store.get(collection, id).isPresent()) {
-                    Map<String, Object> existing = store.get(collection, id).orElseThrow();
+                Map<String, Object> existing = id == null || id.isBlank()
+                        ? null : store.get(collection, id).orElse(null);
+                if (existing != null) {
                     if (ownerId.equals(Docs.str(existing, "ownerId"))) {
                         skip++;
                         continue;
                     }
+                    // Id de outro dono nunca é sobrescrito: importa como documento novo.
+                    id = Validation.newId();
                 }
                 doc.putIfAbsent("createdAt", Validation.now());
                 store.put(collection, id == null || id.isBlank() ? Validation.newId() : id, doc);

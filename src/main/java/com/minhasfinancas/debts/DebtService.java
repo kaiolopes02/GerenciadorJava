@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,11 +28,17 @@ public class DebtService {
     public List<Map<String, Object>> list(String ownerId, String kind) {
         List<Map<String, Object>> debts = store.query(COLLECTION, Map.of("ownerId", ownerId),
                 null, null, null, "createdAt", true, null);
+        List<Map<String, Object>> allPayments = store.query(PAYMENTS, Map.of("ownerId", ownerId),
+                null, null, null, "date", true, null);
+        Map<String, List<Map<String, Object>>> byDebt = new HashMap<>();
+        for (Map<String, Object> payment : allPayments) {
+            byDebt.computeIfAbsent(Docs.str(payment, "debtId"), k -> new ArrayList<>()).add(payment);
+        }
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> debt : debts) {
             if (kind != null && !kind.isBlank() && !kind.equals(Docs.str(debt, "kind"))) continue;
             String id = Docs.str(debt, "id");
-            List<Map<String, Object>> payments = payments(ownerId, id);
+            List<Map<String, Object>> payments = byDebt.getOrDefault(id, List.of());
             long paid = payments.stream().mapToLong(p -> Docs.lng(p, "amountCents")).sum();
             long total = Docs.lng(debt, "totalCents");
             Map<String, Object> row = new LinkedHashMap<>(debt);

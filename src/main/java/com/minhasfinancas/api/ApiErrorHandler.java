@@ -1,8 +1,10 @@
 package com.minhasfinancas.api;
 
+import com.minhasfinancas.security.SecurityFilter.PayloadTooLargeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -34,6 +36,17 @@ public class ApiErrorHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> handleIllegal(IllegalArgumentException ex) {
         return ResponseEntity.badRequest().body(body("bad_request", ex.getMessage()));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> handleUnreadable(HttpMessageNotReadableException ex) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof PayloadTooLargeException) {
+                return ResponseEntity.status(413)
+                        .body(body("payload_too_large", "Corpo da requisição acima do limite."));
+            }
+        }
+        return ResponseEntity.badRequest().body(body("bad_request", "Corpo da requisição inválido."));
     }
 
     @ExceptionHandler(Exception.class)

@@ -1,6 +1,9 @@
 package com.minhasfinancas.transactions;
 
+import com.minhasfinancas.api.ApiException;
 import com.minhasfinancas.auth.AuthContext;
+import com.minhasfinancas.auth.RateLimiter;
+import com.minhasfinancas.config.AppProperties;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -21,9 +25,13 @@ import java.util.Map;
 public class TransactionController {
 
     private final TransactionService transactions;
+    private final RateLimiter limiter;
+    private final AppProperties props;
 
-    public TransactionController(TransactionService transactions) {
+    public TransactionController(TransactionService transactions, RateLimiter limiter, AppProperties props) {
         this.transactions = transactions;
+        this.limiter = limiter;
+        this.props = props;
     }
 
     @GetMapping("/transactions")
@@ -37,6 +45,11 @@ public class TransactionController {
     @PostMapping("/transactions")
     public ResponseEntity<Map<String, Object>> create(@RequestAttribute("auth") AuthContext auth,
                                                       @RequestBody TransactionService.TxInput input) {
+        int installments = input.installments() == null ? 1 : Math.max(1, input.installments());
+        if (!limiter.allow("docwrite:" + auth.userId(), props.rateLimit().writePerMinute(),
+                Duration.ofMinutes(1), installments)) {
+            throw ApiException.tooManyRequests("Muitas parcelas. Aguarde um instante.");
+        }
         List<Map<String, Object>> created = transactions.create(auth.userId(), input);
         return ResponseEntity.status(201).body(Map.of("items", created));
     }

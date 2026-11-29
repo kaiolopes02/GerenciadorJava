@@ -1,6 +1,9 @@
 package com.minhasfinancas.backup;
 
+import com.minhasfinancas.api.ApiException;
 import com.minhasfinancas.auth.AuthContext;
+import com.minhasfinancas.auth.RateLimiter;
+import com.minhasfinancas.config.AppProperties;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -23,9 +27,13 @@ import java.util.Map;
 public class BackupController {
 
     private final BackupService backup;
+    private final RateLimiter limiter;
+    private final AppProperties props;
 
-    public BackupController(BackupService backup) {
+    public BackupController(BackupService backup, RateLimiter limiter, AppProperties props) {
         this.backup = backup;
+        this.limiter = limiter;
+        this.props = props;
     }
 
     public record ImportRequest(List<Map<String, Object>> items, String mode) {}
@@ -42,6 +50,11 @@ public class BackupController {
     @PostMapping("/import")
     public Map<String, Object> importJson(@RequestAttribute("auth") AuthContext auth,
                                           @RequestBody Map<String, Object> body) {
+        int items = 0;
+        for (Object value : body.values()) {
+            if (value instanceof List<?> list) items += list.size();
+        }
+        chargeWrites(auth, items);
         return backup.importJson(auth.userId(), body);
     }
 
@@ -68,6 +81,16 @@ public class BackupController {
     @PostMapping("/import/transactions")
     public Map<String, Object> importTransactions(@RequestAttribute("auth") AuthContext auth,
                                                   @RequestBody ImportRequest body) {
+        chargeWrites(auth, body.items() == null ? 0 : body.items().size());
         return backup.importTransactions(auth.userId(), body.items(), body.mode());
+    }
+
+    // Imports spend one write budget unit per 100 documents, not one per request.
+    private void chargeWrites(AuthContext auth, int items) {
+        int cost = Math.max(1, (items + 99) / 100);
+        if (!limiter.allow("docwrite:" + auth.userId(), props.rateLimit().writePerMinute(),
+                Duration.ofMinutes(1), cost)) {
+            throw ApiException.tooManyRequests("Muitas importações. Aguarde um instante.");
+        }
     }
 }
