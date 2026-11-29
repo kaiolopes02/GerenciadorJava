@@ -160,7 +160,7 @@ $env:VITE_API_PROXY = "http://127.0.0.1:8092"
 $env:ALLOWED_ORIGINS = "http://localhost:5173"
 ```
 
-Ícones do PWA são gerados a partir de `public/icons/favicon.svg` com `npm run icons`.
+Ícones do PWA: `python scripts/build-mark.py` gera os SVGs da marca a partir da fonte, e `npm run icons` rasteriza os PNGs.
 
 Resultado da última execução: **73 aprovados, 3 ignorados** (o cenário de barra inferior só roda no perfil mobile).
 
