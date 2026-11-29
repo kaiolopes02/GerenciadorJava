@@ -39,6 +39,27 @@ async function createTransaction(
   await expect(modal).toBeHidden();
 }
 
+test("splash mostra etapas e oferece retry em espera longa", async ({ page }) => {
+  await page.clock.install();
+  await page.route("**/api/v1/auth/me", () => {});
+  await page.goto("/");
+  await expect(page.getByRole("status")).toHaveText("Conectando…");
+  await page.clock.runFor(4000);
+  await expect(page.getByRole("status")).toHaveText("Carregando seus dados…");
+  await page.clock.runFor(12000);
+  await expect(page.getByRole("status")).toHaveText("Isso está demorando mais que o normal.");
+  await expect(page.getByRole("button", { name: "Tentar novamente" })).toBeVisible();
+  await expect(page.getByRole("progressbar")).toBeVisible();
+});
+
+test("splash aplica o tema escuro antes do bundle", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("mf-theme", "dark"));
+  await page.route("**/api/v1/auth/me", () => {});
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("status")).toHaveText("Conectando…");
+});
+
 test("sessão anônima carrega as áreas principais", async ({ page }) => {
   await waitForApp(page);
   const nav = page.getByRole("navigation", { name: "Seções" }).first();
@@ -460,7 +481,7 @@ test("cold start avisa e modal fecha com Esc", async ({ page }) => {
     await route.continue();
   });
   await page.goto("/");
-  await expect(page.getByText(/Acordando o servidor/)).toBeVisible();
+  await expect(page.getByText(/Conectando…|Carregando seus dados…/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Início", level: 1 })).toBeVisible();
 
   await openNewTransaction(page);

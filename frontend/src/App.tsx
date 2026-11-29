@@ -15,6 +15,14 @@ import { PrivacyPage } from "./pages/PrivacyPage";
 
 type Phase = "loading" | "ready" | "error";
 
+const RETRY_AFTER_MS = 15_000;
+
+const STAGES = [
+  { at: 0, label: "Conectando…" },
+  { at: 3_000, label: "Carregando seus dados…" },
+  { at: 15_000, label: "Isso está demorando mais que o normal." }
+];
+
 const messages: Record<string, string> = {
   conectado: "Conta Google conectada. Seus dados foram mantidos.",
   mesclado: "Contas mescladas com sucesso.",
@@ -23,7 +31,7 @@ const messages: Record<string, string> = {
 
 export function App() {
   const [phase, setPhase] = useState<Phase>("loading");
-  const [slow, setSlow] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const [user, setUser] = useState<User | null>(null);
   const [notice, setNotice] = useState("");
   const [mergeOpen, setMergeOpen] = useState(false);
@@ -32,6 +40,7 @@ export function App() {
 
   const load = (fresh = false) => {
     setPhase("loading");
+    setElapsed(0);
     if (fresh) resetCsrf();
     bootstrapSession()
       .then((data) => {
@@ -43,7 +52,6 @@ export function App() {
   };
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setSlow(true), 2500);
     load();
     const params = new URLSearchParams(window.location.search);
     const google = params.get("google");
@@ -52,8 +60,13 @@ export function App() {
       else setNotice(messages[google] ?? "");
       window.history.replaceState({}, "", window.location.pathname);
     }
-    return () => window.clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    if (phase !== "loading") return;
+    const timer = window.setInterval(() => setElapsed((value) => value + 1), 1_000);
+    return () => window.clearInterval(timer);
+  }, [phase]);
 
   const merge = async () => {
     try {
@@ -67,22 +80,32 @@ export function App() {
     }
   };
 
+  const elapsedMs = elapsed * 1_000;
+  const stage = STAGES.reduce((current, item) => (item.at <= elapsedMs ? item : current), STAGES[0]);
+
   if (phase === "loading") {
     return (
       <div className="boot">
-        <div className="boot-card">
-          <span className="boot-mark">
-            <img src="/icons/favicon.svg" alt="" width={48} height={48} />
-          </span>
-          <h1>Minhas Finanças</h1>
-          <div className="skeleton" style={{ width: "60%", height: "0.8rem" }} />
-          <div className="skeleton" style={{ width: "40%", height: "0.8rem" }} />
-          {slow && (
-            <p className="muted small">
-              Acordando o servidor… no plano gratuito a primeira carga pode levar até 50 segundos.
-            </p>
-          )}
+        <div className="boot-mark">
+          <img src="/icons/favicon.svg" alt="" width={88} height={88} />
         </div>
+        <h1>Minhas Finanças</h1>
+        <p className="boot-status" role="status" aria-live="polite">
+          {stage.label}
+        </p>
+        <div className="boot-bar" role="progressbar" aria-label="Carregando">
+          <span />
+        </div>
+        {elapsed >= 3 && (
+          <span className="boot-elapsed" aria-hidden="true">
+            {elapsed}s
+          </span>
+        )}
+        {elapsedMs >= RETRY_AFTER_MS && (
+          <button type="button" className="btn ghost" onClick={() => load(true)}>
+            Tentar novamente
+          </button>
+        )}
       </div>
     );
   }
@@ -90,11 +113,12 @@ export function App() {
   if (phase === "error" || !user) {
     return (
       <div className="boot">
-        <div className="boot-card">
-          <h1>Não foi possível abrir a sessão</h1>
-          <p className="muted">Verifique a conexão e tente de novo.</p>
-          <button type="button" className="btn primary" onClick={() => load(true)}>Tentar novamente</button>
+        <div className="boot-mark">
+          <img src="/icons/favicon.svg" alt="" width={88} height={88} />
         </div>
+        <h1>Não foi possível abrir a sessão</h1>
+        <p className="muted">Verifique a conexão e tente de novo.</p>
+        <button type="button" className="btn primary" onClick={() => load(true)}>Tentar novamente</button>
       </div>
     );
   }

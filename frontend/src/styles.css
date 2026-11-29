@@ -677,28 +677,59 @@ input::placeholder, textarea::placeholder { color: var(--subtle); }
 .toast .icon-btn { color: inherit; margin-left: auto; }
 
 /* ---------- boot ---------- */
-.boot { min-height: 100vh; display: grid; place-items: center; padding: var(--s6); }
-.boot-card {
+.boot {
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s3);
-  width: min(420px, 100%);
-  padding: var(--s6);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-md);
+  align-items: center;
+  justify-content: center;
+  gap: var(--s4);
+  padding: calc(var(--s6) + env(safe-area-inset-top)) var(--s6)
+    calc(var(--s6) + env(safe-area-inset-bottom));
+  text-align: center;
+  background:
+    radial-gradient(120% 60% at 50% 0%, var(--primary-soft), transparent 70%),
+    var(--bg);
 }
+.boot h1 { font-size: 1.375rem; }
 .boot-mark {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
+  width: 88px;
+  height: 88px;
+  border-radius: 24px;
+  overflow: hidden;
+  background: var(--primary-soft);
+  box-shadow: var(--shadow-md);
+}
+.boot-mark img { width: 88px; height: 88px; }
+.boot-status { margin: 0; color: var(--muted); font-size: 0.9375rem; }
+.boot-bar {
+  width: min(220px, 70%);
+  height: 4px;
+  border-radius: var(--r-full);
+  background: var(--surface-3);
   overflow: hidden;
 }
-.boot-mark img { width: 48px; height: 48px; }
+.boot-bar span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--primary), transparent);
+  background-size: 40% 100%;
+  background-repeat: no-repeat;
+  animation: boot-sweep 1.4s linear infinite;
+}
+.boot-elapsed {
+  color: var(--subtle);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+@keyframes boot-sweep {
+  from { background-position: -40% 0; }
+  to { background-position: 140% 0; }
+}
 
 /* ---------- skeleton ---------- */
 .skeleton {
