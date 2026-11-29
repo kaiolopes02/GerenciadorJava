@@ -45,8 +45,9 @@ def mark(target_width, track=0.0, stroke=0.0):
     dollar_x = R_ADVANCE + track
     x1 = dollar_x + RIGHT_OF_DOLLAR
     scale = target_width / (x1 - LEFT)
-    tx = 6 - scale * LEFT
-    ty = 31.5 + scale * (TOP + BOTTOM) / 2
+    # Centraliza pela caixa visual; a margem esquerda fixa desalinhava o maskable.
+    tx = (64 - target_width) / 2 - scale * LEFT
+    ty = 32 + scale * (TOP + BOTTOM) / 2
     weight = (
         f' stroke="{GLYPH}" stroke-width="{stroke}" stroke-linejoin="round"' if stroke else ""
     )
