@@ -161,6 +161,58 @@ class GoalDebtApiTest {
     }
 
     @Test
+    void editingTotalsAdjustsNewestEntriesFirst() throws Exception {
+        String session = TestSupport.anonymous(mvc);
+        String goalId = JSON.readTree(TestSupport.post(mvc, session, "/api/v1/goals", Map.of(
+                "name", "Reserva", "targetCents", 100000)).getContentAsString()).get("id").asText();
+        String debtId = JSON.readTree(TestSupport.post(mvc, session, "/api/v1/debts", Map.of(
+                "name", "Cartão", "kind", "payable", "totalCents", 200000)).getContentAsString())
+                .get("id").asText();
+
+        TestSupport.post(mvc, session, "/api/v1/goals/" + goalId + "/deposits", Map.of(
+                "amountCents", 25000, "date", "2026-11-10"));
+        TestSupport.post(mvc, session, "/api/v1/goals/" + goalId + "/deposits", Map.of(
+                "amountCents", 15000, "date", "2026-11-20"));
+        TestSupport.post(mvc, session, "/api/v1/debts/" + debtId + "/payments", Map.of(
+                "amountCents", 50000, "date", "2026-11-10"));
+        TestSupport.post(mvc, session, "/api/v1/debts/" + debtId + "/payments", Map.of(
+                "amountCents", 30000, "date", "2026-11-20"));
+
+        TestSupport.put(mvc, session, "/api/v1/goals/" + goalId + "/deposits/total", Map.of("totalCents", 50000));
+        JsonNode deposits = JSON.readTree(TestSupport.get(mvc, session,
+                "/api/v1/goals/" + goalId + "/deposits").getContentAsString()).get("items");
+        assertThat(deposits).hasSize(2);
+        assertThat(entryAmount(deposits, "2026-11-20")).isEqualTo(25000);
+        assertThat(entryAmount(deposits, "2026-11-10")).isEqualTo(25000);
+
+        TestSupport.put(mvc, session, "/api/v1/goals/" + goalId + "/deposits/total", Map.of("totalCents", 10000));
+        JsonNode reduced = JSON.readTree(TestSupport.get(mvc, session,
+                "/api/v1/goals/" + goalId + "/deposits").getContentAsString()).get("items");
+        assertThat(reduced).hasSize(1);
+        assertThat(entryAmount(reduced, "2026-11-10")).isEqualTo(10000);
+
+        TestSupport.put(mvc, session, "/api/v1/debts/" + debtId + "/payments/total", Map.of("totalCents", 100000));
+        JsonNode payments = JSON.readTree(TestSupport.get(mvc, session,
+                "/api/v1/debts/" + debtId + "/payments").getContentAsString()).get("items");
+        assertThat(payments).hasSize(2);
+        assertThat(entryAmount(payments, "2026-11-20")).isEqualTo(50000);
+        assertThat(entryAmount(payments, "2026-11-10")).isEqualTo(50000);
+
+        TestSupport.put(mvc, session, "/api/v1/debts/" + debtId + "/payments/total", Map.of("totalCents", 20000));
+        JsonNode reducedPayments = JSON.readTree(TestSupport.get(mvc, session,
+                "/api/v1/debts/" + debtId + "/payments").getContentAsString()).get("items");
+        assertThat(reducedPayments).hasSize(1);
+        assertThat(entryAmount(reducedPayments, "2026-11-10")).isEqualTo(20000);
+    }
+
+    private static long entryAmount(JsonNode items, String date) {
+        for (JsonNode item : items) {
+            if (date.equals(item.get("date").asText())) return item.get("amountCents").asLong();
+        }
+        throw new AssertionError("sem lançamento em " + date);
+    }
+
+    @Test
     void foreignGoalAndDebtAreNotFound() throws Exception {
         String owner = TestSupport.anonymous(mvc);
         String attacker = TestSupport.anonymous(mvc);

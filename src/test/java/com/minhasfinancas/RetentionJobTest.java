@@ -59,4 +59,20 @@ class RetentionJobTest {
         job.purge();
         assertThat(store.get("users", userId)).isPresent();
     }
+
+    @Test
+    void openingTheAppRefreshesLastSeen() throws Exception {
+        String session = TestSupport.anonymous(mvc);
+        String userId = TestSupport.JSON
+                .readTree(TestSupport.get(mvc, session, "/api/v1/auth/me").getContentAsString())
+                .get("id").asText();
+        Map<String, Object> user = new java.util.HashMap<>(store.get("users", userId).orElseThrow());
+        user.put("lastSeenAt", Instant.now().minus(120, ChronoUnit.DAYS).toString());
+        store.put("users", userId, user);
+
+        TestSupport.get(mvc, session, "/api/v1/auth/me");
+        job.purge();
+
+        assertThat(store.get("users", userId)).isPresent();
+    }
 }

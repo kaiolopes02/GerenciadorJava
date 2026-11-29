@@ -29,7 +29,7 @@ public class DebtService {
         List<Map<String, Object>> debts = store.query(COLLECTION, Map.of("ownerId", ownerId),
                 null, null, null, "createdAt", true, null);
         List<Map<String, Object>> allPayments = store.query(PAYMENTS, Map.of("ownerId", ownerId),
-                null, null, null, "date", true, null);
+                null, null, null, null, false, null);
         Map<String, List<Map<String, Object>>> byDebt = new HashMap<>();
         for (Map<String, Object> payment : allPayments) {
             byDebt.computeIfAbsent(Docs.str(payment, "debtId"), k -> new ArrayList<>()).add(payment);
@@ -123,12 +123,12 @@ public class DebtService {
             if (payments.isEmpty()) {
                 pay(ownerId, debtId, diff, LocalDate.now().toString(), null);
             } else {
-                Map<String, Object> last = payments.get(payments.size() - 1);
-                changeAmount(last, Docs.lng(last, "amountCents") + diff);
+                Map<String, Object> newest = payments.get(0);
+                changeAmount(newest, Docs.lng(newest, "amountCents") + diff);
             }
         } else if (diff < 0) {
             long remaining = -diff;
-            for (int i = payments.size() - 1; i >= 0 && remaining > 0; i--) {
+            for (int i = 0; i < payments.size() && remaining > 0; i++) {
                 Map<String, Object> item = payments.get(i);
                 long amount = Docs.lng(item, "amountCents");
                 if (amount <= remaining) {

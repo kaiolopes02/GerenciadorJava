@@ -315,6 +315,8 @@ export function DebtsPage() {
         <Modal title={`Pagamentos · ${historyFor.name}`} onClose={() => setHistoryFor(null)}>
           {payments.isPending ? (
             <p className="muted">Carregando…</p>
+          ) : payments.isError ? (
+            <p className="error">Não foi possível carregar os pagamentos.</p>
           ) : payments.data?.items.length === 0 ? (
             <p className="empty">Nenhum pagamento registrado.</p>
           ) : (

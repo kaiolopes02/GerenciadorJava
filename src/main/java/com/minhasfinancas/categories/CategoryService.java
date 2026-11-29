@@ -6,7 +6,6 @@ import com.minhasfinancas.store.Docs;
 import com.minhasfinancas.store.Store;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -82,18 +81,6 @@ public class CategoryService {
                 .orElseThrow(() -> ApiException.notFound("Categoria não encontrada."));
         Validation.ownerMatches(doc, ownerId);
         return doc;
-    }
-
-    public List<Map<String, Object>> resolveNames(String ownerId) {
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> doc : list(ownerId)) {
-            out.add(Map.of(
-                    "id", Docs.str(doc, "id"),
-                    "name", Docs.str(doc, "name", "Sem categoria"),
-                    "color", Docs.str(doc, "color", "#64748b"),
-                    "kind", Docs.str(doc, "kind", "expense")));
-        }
-        return out;
     }
 
     private static final class SetHolder {

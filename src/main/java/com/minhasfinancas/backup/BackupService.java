@@ -37,6 +37,7 @@ public class BackupService {
     private static final List<String> COLLECTIONS = List.of(
             "transactions", "categories", "goals", "goalDeposits", "debts", "debtPayments");
     private static final int MAX_IMPORT_ITEMS = 20_000;
+    private static final Set<String> DATE_REQUIRED = Set.of("transactions", "goalDeposits", "debtPayments");
     private static final DateTimeFormatter BR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     static {
@@ -97,6 +98,9 @@ public class BackupService {
                 String id = Docs.str(doc, "id");
                 doc.remove("id");
                 doc.put("ownerId", ownerId);
+                if (DATE_REQUIRED.contains(collection)) {
+                    doc.put("date", Validation.date(Docs.str(doc, "date"), "date"));
+                }
                 Map<String, Object> existing = id == null || id.isBlank()
                         ? null : store.get(collection, id).orElse(null);
                 if (existing != null) {
@@ -215,7 +219,7 @@ public class BackupService {
             if (header == null) throw ApiException.badRequest("Planilha vazia.");
             Map<String, Integer> columns = new LinkedHashMap<>();
             for (Cell cell : header) {
-                columns.put(cell.getStringCellValue().trim().toLowerCase(Locale.ROOT), cell.getColumnIndex());
+                columns.put(text(cell).toLowerCase(Locale.ROOT), cell.getColumnIndex());
             }
             Integer dateCol = find(columns, "data", "date");
             Integer descCol = find(columns, "descrição", "descricao", "description", "histórico", "historico");

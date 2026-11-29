@@ -118,6 +118,40 @@ class GoogleLinkMergeTest {
     }
 
     @Test
+    void goalsAloneRequireMergeConfirmation() throws Exception {
+        String first = TestSupport.anonymous(mvc);
+        startFlow(first);
+
+        String second = TestSupport.anonymous(mvc);
+        TestSupport.post(mvc, second, "/api/v1/goals", Map.of("name", "Reserva", "targetCents", 1000));
+
+        MvcResult start = mvc.perform(get("/api/v1/auth/google?mode=login")
+                .cookie(new Cookie("fin-session", second))).andReturn();
+        String state = start.getResponse().getHeader("Location").replaceAll(".*[?&]state=([^&]+).*", "$1");
+        MvcResult callback = mvc.perform(get("/api/v1/auth/google/callback?code=abc&state=" + state)
+                .cookie(new Cookie("oauth_state", start.getResponse().getCookie("oauth_state").getValue()))).andReturn();
+        assertThat(callback.getResponse().getHeader("Location")).isEqualTo("/?google=mesclar");
+
+        String newSession = TestSupport.post(mvc, second, "/api/v1/auth/link/merge",
+                Map.of("confirm", "MESCLAR")).getCookie("fin-session").getValue();
+        assertThat(TestSupport.get(mvc, newSession, "/api/v1/goals").getContentAsString()).contains("Reserva");
+    }
+
+    @Test
+    void emptyAnonymousSessionLinksWithoutMergePrompt() throws Exception {
+        String first = TestSupport.anonymous(mvc);
+        startFlow(first);
+
+        String second = TestSupport.anonymous(mvc);
+        MvcResult start = mvc.perform(get("/api/v1/auth/google?mode=login")
+                .cookie(new Cookie("fin-session", second))).andReturn();
+        String state = start.getResponse().getHeader("Location").replaceAll(".*[?&]state=([^&]+).*", "$1");
+        MvcResult callback = mvc.perform(get("/api/v1/auth/google/callback?code=abc&state=" + state)
+                .cookie(new Cookie("oauth_state", start.getResponse().getCookie("oauth_state").getValue()))).andReturn();
+        assertThat(callback.getResponse().getHeader("Location")).isEqualTo("/?google=conectado");
+    }
+
+    @Test
     void callbackWithoutStateCookieIsRejected() throws Exception {
         String session = TestSupport.anonymous(mvc);
         MvcResult start = mvc.perform(get("/api/v1/auth/google?mode=login")

@@ -303,6 +303,8 @@ export function GoalsPage() {
         <Modal title={`Depósitos · ${historyFor.name}`} onClose={() => setHistoryFor(null)}>
           {deposits.isPending ? (
             <p className="muted">Carregando…</p>
+          ) : deposits.isError ? (
+            <p className="error">Não foi possível carregar os depósitos.</p>
           ) : deposits.data?.items.length === 0 ? (
             <p className="empty">Nenhum depósito registrado.</p>
           ) : (

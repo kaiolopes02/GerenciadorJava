@@ -56,14 +56,17 @@ public class TransactionService {
         if (installments < 1 || installments > 48) throw ApiException.badRequest("installments deve ficar entre 1 e 48.");
 
         String group = installments > 1 ? Validation.newId() : null;
+        long perInstallment = amount / installments;
+        if (perInstallment == 0) throw ApiException.badRequest("Valor pequeno demais para o número de parcelas.");
         LocalDate base = LocalDate.parse(date);
         List<Map<String, Object>> created = new ArrayList<>();
         for (int i = 0; i < installments; i++) {
+            long cents = i == installments - 1 ? amount - perInstallment * (installments - 1) : perInstallment;
             Map<String, Object> doc = new LinkedHashMap<>();
             doc.put("ownerId", ownerId);
             doc.put("date", base.plusMonths(i).toString());
             doc.put("description", installments > 1 ? description + " (" + (i + 1) + "/" + installments + ")" : description);
-            doc.put("amountCents", amount);
+            doc.put("amountCents", cents);
             doc.put("type", type);
             doc.put("paymentMethod", payment);
             Docs.put(doc, "categoryId", categoryId);

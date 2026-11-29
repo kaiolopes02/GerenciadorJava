@@ -86,6 +86,11 @@ class TransactionApiTest {
         assertThat(created.get(1).get("date").asText()).isEqualTo("2026-12-20");
         assertThat(created.get(2).get("date").asText()).isEqualTo("2027-01-20");
         assertThat(created.get(2).get("description").asText()).contains("(3/3)");
+        long total = 0;
+        for (JsonNode item : created) total += item.get("amountCents").asLong();
+        assertThat(total).isEqualTo(100000);
+        assertThat(created.get(0).get("amountCents").asLong()).isEqualTo(33333);
+        assertThat(created.get(2).get("amountCents").asLong()).isEqualTo(33334);
     }
 
     @Test
@@ -99,6 +104,10 @@ class TransactionApiTest {
                 .getStatus()).isEqualTo(400);
         assertThat(TestSupport.post(mvc, session, "/api/v1/transactions", Map.of(
                 "date", "2026-11-05", "description", "Tipo", "amountCents", 100, "type", "transfer"))
+                .getStatus()).isEqualTo(400);
+        assertThat(TestSupport.post(mvc, session, "/api/v1/transactions", Map.of(
+                "date", "2026-11-05", "description", "Pequeno", "amountCents", 2,
+                "type", "expense", "installments", 3))
                 .getStatus()).isEqualTo(400);
     }
 

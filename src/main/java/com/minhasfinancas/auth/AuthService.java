@@ -77,6 +77,11 @@ public class AuthService {
     }
 
     public Map<String, Object> me(AuthContext auth) {
+        Map<String, Object> user = store.get("users", auth.userId())
+                .orElseThrow(() -> ApiException.unauthorized());
+        user.remove("id");
+        user.put("lastSeenAt", Instant.now().toString());
+        store.put("users", auth.userId(), user);
         boolean pending = store.get("linkTickets", auth.userId()).isPresent();
         return view(auth.userId(), pending, null);
     }
@@ -194,8 +199,13 @@ public class AuthService {
     }
 
     public boolean hasData(String userId) {
-        return !store.query("transactions", Map.of("ownerId", userId),
-                null, null, null, null, false, 1).isEmpty();
+        for (String collection : OWNED_COLLECTIONS) {
+            // Categorias são semeadas em toda conta anônima; não contam como dados do usuário.
+            if ("categories".equals(collection)) continue;
+            if (!store.query(collection, Map.of("ownerId", userId),
+                    null, null, null, null, false, 1).isEmpty()) return true;
+        }
+        return false;
     }
 
     private Optional<Map<String, Object>> findGoogleUser(String sub) {

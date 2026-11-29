@@ -202,5 +202,5 @@ export async function downloadFile(path: string, filename: string, withCsrf = fa
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

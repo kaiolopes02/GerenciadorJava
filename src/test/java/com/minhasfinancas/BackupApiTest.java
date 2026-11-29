@@ -105,6 +105,46 @@ class BackupApiTest {
     }
 
     @Test
+    void importRejectsDepositWithoutDate() throws Exception {
+        String session = TestSupport.anonymous(mvc);
+        var response = TestSupport.post(mvc, session, "/api/v1/backup/import", Map.of(
+                "goalDeposits", List.of(Map.of("goalId", "x", "amountCents", 100))));
+        assertThat(response.getStatus()).isEqualTo(400);
+    }
+
+    @Test
+    void previewAcceptsNumericHeaderCells() throws Exception {
+        byte[] bytes;
+        try (org.apache.poi.xssf.usermodel.XSSFWorkbook workbook =
+                     new org.apache.poi.xssf.usermodel.XSSFWorkbook();
+             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+            org.apache.poi.ss.usermodel.Sheet sheet = workbook.createSheet("Transações");
+            org.apache.poi.ss.usermodel.Row header = sheet.createRow(0);
+            header.createCell(0).setCellValue("Descrição");
+            header.createCell(1).setCellValue(2026);
+            header.createCell(2).setCellValue("Valor");
+            org.apache.poi.ss.usermodel.Row row = sheet.createRow(1);
+            row.createCell(0).setCellValue("Mercado");
+            row.createCell(2).setCellValue(12.34);
+            workbook.write(out);
+            bytes = out.toByteArray();
+        }
+
+        String session = TestSupport.anonymous(mvc);
+        MockMultipartFile file = new MockMultipartFile("file", "planilha.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", bytes);
+        MvcResult preview = mvc.perform(multipart("/api/v1/backup/excel/preview").file(file)
+                        .cookie(new jakarta.servlet.http.Cookie("fin-session", session))
+                        .header("Origin", ORIGIN)
+                        .header("X-CSRF-Token", csrf(mvc, session)))
+                .andReturn();
+        assertThat(preview.getResponse().getStatus()).isEqualTo(200);
+        JsonNode items = JSON.readTree(preview.getResponse().getContentAsString()).get("items");
+        assertThat(items).hasSize(1);
+        assertThat(items.get(0).get("amountCents").asLong()).isEqualTo(1234);
+    }
+
+    @Test
     void deleteDataWipesEverythingButKeepsSession() throws Exception {
         String session = TestSupport.anonymous(mvc);
         TestSupport.post(mvc, session, "/api/v1/transactions", Map.of(

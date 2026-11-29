@@ -113,14 +113,16 @@ export function SettingsPage({ user }: { user: User }) {
       setConfirmation("");
       setMessage("Todos os dados financeiros foram apagados.");
       invalidateAll();
-    }
+    },
+    onError: (err: Error) => setError(`Falha ao apagar os dados: ${err.message}`)
   });
 
   const deleteAccount = useMutation({
     mutationFn: () => api("/account", { method: "DELETE" }),
     onSuccess: () => {
       window.location.href = "/";
-    }
+    },
+    onError: (err: Error) => setError(`Falha ao apagar a conta: ${err.message}`)
   });
 
   const logout = useMutation({
@@ -143,7 +145,8 @@ export function SettingsPage({ user }: { user: User }) {
     mutationFn: (id: string) => api(`/categories/${id}`, { method: "DELETE" }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["categories"] });
-    }
+    },
+    onError: (err: Error) => setError(err.message)
   });
 
   return (

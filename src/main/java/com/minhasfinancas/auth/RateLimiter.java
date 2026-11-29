@@ -3,7 +3,6 @@ package com.minhasfinancas.auth;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Map;
@@ -48,13 +47,5 @@ public class RateLimiter {
                 return deque.isEmpty() || deque.peekLast() < cutoff;
             }
         });
-    }
-
-    public long retryAfterSeconds(int limit, Duration window) {
-        return Math.max(1, window.toSeconds() / Math.max(1, limit));
-    }
-
-    public static Instant now() {
-        return Instant.now();
     }
 }

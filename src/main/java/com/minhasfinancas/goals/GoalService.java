@@ -29,7 +29,7 @@ public class GoalService {
         List<Map<String, Object>> goals = store.query(COLLECTION, Map.of("ownerId", ownerId),
                 null, null, null, "createdAt", true, null);
         List<Map<String, Object>> allDeposits = store.query(DEPOSITS, Map.of("ownerId", ownerId),
-                null, null, null, "date", true, null);
+                null, null, null, null, false, null);
         Map<String, List<Map<String, Object>>> byGoal = new HashMap<>();
         for (Map<String, Object> deposit : allDeposits) {
             byGoal.computeIfAbsent(Docs.str(deposit, "goalId"), k -> new ArrayList<>()).add(deposit);
@@ -114,12 +114,12 @@ public class GoalService {
             if (deposits.isEmpty()) {
                 deposit(ownerId, goalId, diff, LocalDate.now().toString(), null);
             } else {
-                Map<String, Object> last = deposits.get(deposits.size() - 1);
-                changeAmount(last, Docs.lng(last, "amountCents") + diff);
+                Map<String, Object> newest = deposits.get(0);
+                changeAmount(newest, Docs.lng(newest, "amountCents") + diff);
             }
         } else if (diff < 0) {
             long remaining = -diff;
-            for (int i = deposits.size() - 1; i >= 0 && remaining > 0; i--) {
+            for (int i = 0; i < deposits.size() && remaining > 0; i++) {
                 Map<String, Object> item = deposits.get(i);
                 long amount = Docs.lng(item, "amountCents");
                 if (amount <= remaining) {
