@@ -39,17 +39,23 @@ async function createTransaction(
   await expect(modal).toBeHidden();
 }
 
-test("splash mostra etapas e libera retry só após 60s", async ({ page }) => {
+test("splash alterna textos a cada 20s e libera retry só após 2min", async ({ page }) => {
   await page.clock.install();
   await page.route("**/api/v1/auth/me", () => {});
   await page.goto("/");
   await expect(page.getByRole("status")).toHaveText("Conectando…");
-  await page.clock.runFor(4000);
+  await page.clock.runFor(21000);
+  await expect(page.getByRole("status")).toHaveText("Iniciando o servidor…");
+  await page.clock.runFor(20000);
   await expect(page.getByRole("status")).toHaveText("Carregando seus dados…");
-  await page.clock.runFor(16000);
-  await expect(page.getByRole("status")).toHaveText("Isso está demorando mais que o normal.");
+  await page.clock.runFor(20000);
+  await expect(page.getByRole("status")).toHaveText("Finalizando a conexão…");
+  await page.clock.runFor(20000);
+  await expect(page.getByRole("status")).toHaveText("Conectando…");
   await expect(page.getByRole("button", { name: "Tentar novamente" })).toBeHidden();
-  await page.clock.runFor(45000);
+  await page.clock.runFor(38000);
+  await expect(page.getByRole("button", { name: "Tentar novamente" })).toBeHidden();
+  await page.clock.runFor(2000);
   await expect(page.getByRole("button", { name: "Tentar novamente" })).toBeVisible();
   await expect(page.getByRole("progressbar")).toBeVisible();
 });

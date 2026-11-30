@@ -761,6 +761,11 @@ kbd {
 }
 .boot-mark img { width: 88px; height: 88px; }
 .boot-status { margin: 0; color: var(--muted); font-size: 0.9375rem; }
+.boot-message { display: inline-block; animation: boot-fade 200ms var(--ease); }
+@keyframes boot-fade {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 .boot-bar {
   width: min(220px, 70%);
   height: 4px;

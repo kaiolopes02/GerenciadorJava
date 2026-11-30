@@ -26,12 +26,14 @@ const PrivacyPage = lazy(() =>
 
 type Phase = "loading" | "ready" | "error";
 
-const RETRY_AFTER_MS = 60_000;
+const RETRY_AFTER_MS = 120_000;
+const ROTATE_MS = 20_000;
 
-const STAGES = [
-  { at: 0, label: "Conectando…" },
-  { at: 3_000, label: "Carregando seus dados…" },
-  { at: 15_000, label: "Isso está demorando mais que o normal." }
+const LOADING_MESSAGES = [
+  "Conectando…",
+  "Iniciando o servidor…",
+  "Carregando seus dados…",
+  "Finalizando a conexão…"
 ];
 
 const messages: Record<string, string> = {
@@ -92,7 +94,7 @@ export function App() {
   };
 
   const elapsedMs = elapsed * 1_000;
-  const stage = STAGES.reduce((current, item) => (item.at <= elapsedMs ? item : current), STAGES[0]);
+  const message = LOADING_MESSAGES[Math.floor(elapsedMs / ROTATE_MS) % LOADING_MESSAGES.length];
 
   if (phase === "loading") {
     return (
@@ -102,7 +104,9 @@ export function App() {
         </div>
         <h1>Minhas Finanças</h1>
         <p className="boot-status" role="status" aria-live="polite">
-          {stage.label}
+          <span key={message} className="boot-message">
+            {message}
+          </span>
         </p>
         <div className="boot-bar" role="progressbar" aria-label="Carregando">
           <span />
