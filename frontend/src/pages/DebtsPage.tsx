@@ -22,9 +22,10 @@ export function DebtsPage() {
   const [payDate, setPayDate] = useState(todayISO());
   const [historyFor, setHistoryFor] = useState<Debt | null>(null);
   const [editFor, setEditFor] = useState<Debt | null>(null);
-  const [debtValue, setDebtValue] = useState("");
-  const [editPaidFor, setEditPaidFor] = useState<Debt | null>(null);
-  const [paidValue, setPaidValue] = useState("");
+  const [editName, setEditName] = useState("");
+  const [editValue, setEditValue] = useState("");
+  const [editDue, setEditDue] = useState("");
+  const [editPaid, setEditPaid] = useState("");
   const [confirmDebt, setConfirmDebt] = useState<Debt | null>(null);
   const [confirmPayment, setConfirmPayment] = useState<Payment | null>(null);
   const [error, setError] = useState("");
@@ -64,39 +65,27 @@ export function DebtsPage() {
 
   const edit = useMutation({
     mutationFn: async () => {
-      const totalCents = parseBRL(debtValue);
+      const totalCents = parseBRL(editValue);
       if (!totalCents) throw new Error("Informe o valor total.");
-      return api(`/debts/${editFor?.id}`, {
+      await api(`/debts/${editFor?.id}`, {
         method: "PUT",
         body: JSON.stringify({
-          name: editFor?.name,
+          name: editName,
           kind: editFor?.kind,
           totalCents,
-          dueDate: editFor?.dueDate ?? null
+          dueDate: editDue || null
         })
       });
+      const paidCents = parseBRL(editPaid) ?? 0;
+      if (paidCents !== (editFor?.paidCents ?? 0)) {
+        await api(`/debts/${editFor?.id}/payments/total`, {
+          method: "PUT",
+          body: JSON.stringify({ totalCents: paidCents })
+        });
+      }
     },
     onSuccess: () => {
       setEditFor(null);
-      setDebtValue("");
-      setError("");
-      invalidate();
-    },
-    onError: (err: Error) => setError(err.message)
-  });
-
-  const editPaid = useMutation({
-    mutationFn: async () => {
-      const totalCents = parseBRL(paidValue);
-      if (totalCents === null) throw new Error("Informe o valor pago.");
-      return api(`/debts/${editPaidFor?.id}/payments/total`, {
-        method: "PUT",
-        body: JSON.stringify({ totalCents })
-      });
-    },
-    onSuccess: () => {
-      setEditPaidFor(null);
-      setPaidValue("");
       setError("");
       invalidate();
       queryClient.invalidateQueries({ queryKey: ["payments"] });
@@ -137,6 +126,8 @@ export function DebtsPage() {
     }
   });
 
+  const receivable = tab === "receivable";
+
   return (
     <div className="page">
       <div className="page-head">
@@ -150,21 +141,38 @@ export function DebtsPage() {
         </button>
       </div>
 
-      <div className="segmented wide" role="tablist" aria-label="Tipo de dívida">
-        <button type="button" role="tab" aria-selected={tab === "payable"}
+      <div className="segmented wide" role="tablist" aria-label="Tipo de dívida"
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          const current = (event.target as HTMLElement).closest<HTMLButtonElement>('[role="tab"]')?.dataset.tab;
+          if (!current) return;
+          event.preventDefault();
+          const next: Tab = current === "payable" ? "receivable" : "payable";
+          setTab(next);
+          event.currentTarget.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus();
+        }}>
+        <button type="button" role="tab" id="tab-payable" data-tab="payable"
+          aria-selected={tab === "payable"} aria-controls="debt-panel"
           className={tab === "payable" ? "seg active" : "seg"} onClick={() => setTab("payable")}>
           A pagar
         </button>
-        <button type="button" role="tab" aria-selected={tab === "receivable"}
+        <button type="button" role="tab" id="tab-receivable" data-tab="receivable"
+          aria-selected={tab === "receivable"} aria-controls="debt-panel"
           className={tab === "receivable" ? "seg active" : "seg"} onClick={() => setTab("receivable")}>
           A receber
         </button>
       </div>
 
+      <div role="tabpanel" id="debt-panel" aria-labelledby={`tab-${tab}`}>
       {debts.isPending ? (
         <div className="grid cols-2"><CardSkeleton /><CardSkeleton /></div>
       ) : debts.isError ? (
-        <p className="error">Não foi possível carregar as dívidas.</p>
+        <div className="card error" role="alert">
+          <p>Não foi possível carregar as dívidas.</p>
+          <button type="button" className="btn ghost small" onClick={() => debts.refetch()}>
+            Tentar de novo
+          </button>
+        </div>
       ) : debts.data.items.length === 0 ? (
         <div className="card empty">
           {tab === "payable" ? "Nenhuma dívida a pagar." : "Nenhum valor a receber."}
@@ -179,33 +187,30 @@ export function DebtsPage() {
                   <h2>{debt.name}</h2>
                   {debt.settled ? <span className="pill ok">quitada</span> : <span className="pill">{progress}%</span>}
                 </header>
-                <div className="progress" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+                <div className="progress" role="progressbar" aria-label={`Progresso de ${debt.name}`}
+                  aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
                   <span style={{ width: `${progress}%` }} />
                 </div>
                 <p className="muted">
-                  Pago {formatBRL(debt.paidCents)} · restante {formatBRL(debt.remainingCents)}
+                  {receivable ? "Recebido" : "Pago"} {formatBRL(debt.paidCents)} · restante {formatBRL(debt.remainingCents)}
                   {debt.dueDate ? ` · vence ${fullDateLabel(debt.dueDate)}` : ""}
                 </p>
                 <div className="card-actions">
-                  <button type="button" className="btn small" aria-label="Registrar pagamento"
+                  <button type="button" className="btn small"
+                    aria-label={receivable ? "Registrar recebimento" : "Registrar pagamento"}
                     onClick={() => { setError(""); setPayFor(debt); }}>
-                    Pagar
+                    {receivable ? "Receber" : "Pagar"}
                   </button>
-                  <button type="button" className="btn ghost small" aria-label="Editar total"
+                  <button type="button" className="btn ghost small"
                     onClick={() => {
                       setError("");
-                      setDebtValue(amountInput(debt.totalCents));
+                      setEditName(debt.name);
+                      setEditValue(amountInput(debt.totalCents));
+                      setEditDue(debt.dueDate ?? "");
+                      setEditPaid(amountInput(debt.paidCents));
                       setEditFor(debt);
                     }}>
-                    Total
-                  </button>
-                  <button type="button" className="btn ghost small" aria-label="Editar pago"
-                    onClick={() => {
-                      setError("");
-                      setPaidValue(amountInput(debt.paidCents));
-                      setEditPaidFor(debt);
-                    }}>
-                    Pago
+                    Editar
                   </button>
                   <button type="button" className="btn ghost small" onClick={() => setHistoryFor(debt)}>
                     Histórico ({debt.paymentCount})
@@ -220,6 +225,8 @@ export function DebtsPage() {
           })}
         </div>
       )}
+
+      </div>
 
       {creating && (
         <Modal title={tab === "payable" ? "Nova dívida a pagar" : "Novo valor a receber"} onClose={() => setCreating(false)}>
@@ -240,7 +247,7 @@ export function DebtsPage() {
                 <input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
               </label>
             </div>
-            {error && <p className="error">{error}</p>}
+            {error && <p className="error" role="alert">{error}</p>}
             <div className="form-actions">
               <button type="button" className="btn ghost" onClick={() => setCreating(false)}>Cancelar</button>
               <button type="submit" className="btn primary" disabled={create.isPending}>Salvar</button>
@@ -250,14 +257,33 @@ export function DebtsPage() {
       )}
 
       {editFor && (
-        <Modal title="Editar valor da dívida" onClose={() => setEditFor(null)}>
+        <Modal title="Editar dívida" onClose={() => setEditFor(null)}>
           <form className="form" onSubmit={(event) => { event.preventDefault(); edit.mutate(); }}>
             <label>
-              Valor total (R$)
-              <input type="text" inputMode="decimal" required placeholder="0,00" value={debtValue}
-                onChange={(event) => setDebtValue(event.target.value)} />
+              Nome
+              <input type="text" required maxLength={80} value={editName}
+                onChange={(event) => setEditName(event.target.value)} />
             </label>
-            {error && <p className="error">{error}</p>}
+            <div className="form-row">
+              <label>
+                Valor total (R$)
+                <input type="text" inputMode="decimal" required placeholder="0,00" value={editValue}
+                  onChange={(event) => setEditValue(event.target.value)} />
+              </label>
+              <label>
+                Vencimento (opcional)
+                <input type="date" value={editDue} onChange={(event) => setEditDue(event.target.value)} />
+              </label>
+            </div>
+            <label>
+              {receivable ? "Recebido (R$)" : "Pago (R$)"}
+              <input type="text" inputMode="decimal" required placeholder="0,00" value={editPaid}
+                onChange={(event) => setEditPaid(event.target.value)} />
+            </label>
+            <p className="muted small">
+              O total é ajustado nos {receivable ? "recebimentos" : "pagamentos"} mais recentes.
+            </p>
+            {error && <p className="error" role="alert">{error}</p>}
             <div className="form-actions">
               <button type="button" className="btn ghost" onClick={() => setEditFor(null)}>Cancelar</button>
               <button type="submit" className="btn primary" disabled={edit.isPending}>
@@ -268,28 +294,8 @@ export function DebtsPage() {
         </Modal>
       )}
 
-      {editPaidFor && (
-        <Modal title="Editar valor pago" onClose={() => setEditPaidFor(null)}>
-          <form className="form" onSubmit={(event) => { event.preventDefault(); editPaid.mutate(); }}>
-            <label>
-              Pago (R$)
-              <input type="text" inputMode="decimal" required placeholder="0,00" value={paidValue}
-                onChange={(event) => setPaidValue(event.target.value)} />
-            </label>
-            <p className="muted small">O total é ajustado nos pagamentos mais recentes.</p>
-            {error && <p className="error">{error}</p>}
-            <div className="form-actions">
-              <button type="button" className="btn ghost" onClick={() => setEditPaidFor(null)}>Cancelar</button>
-              <button type="submit" className="btn primary" disabled={editPaid.isPending}>
-                {editPaid.isPending ? "Salvando…" : "Salvar"}
-              </button>
-            </div>
-          </form>
-        </Modal>
-      )}
-
       {payFor && (
-        <Modal title={`Pagamento · ${payFor.name}`} onClose={() => setPayFor(null)}>
+        <Modal title={`${receivable ? "Recebimento" : "Pagamento"} · ${payFor.name}`} onClose={() => setPayFor(null)}>
           <form className="form" onSubmit={(event) => { event.preventDefault(); pay.mutate(); }}>
             <div className="form-row">
               <label>
@@ -302,7 +308,7 @@ export function DebtsPage() {
                 <input type="date" required value={payDate} onChange={(event) => setPayDate(event.target.value)} />
               </label>
             </div>
-            {error && <p className="error">{error}</p>}
+            {error && <p className="error" role="alert">{error}</p>}
             <div className="form-actions">
               <button type="button" className="btn ghost" onClick={() => setPayFor(null)}>Cancelar</button>
               <button type="submit" className="btn primary" disabled={pay.isPending}>Registrar</button>
@@ -312,7 +318,7 @@ export function DebtsPage() {
       )}
 
       {historyFor && (
-        <Modal title={`Pagamentos · ${historyFor.name}`} onClose={() => setHistoryFor(null)}>
+        <Modal title={`${receivable ? "Recebimentos" : "Pagamentos"} · ${historyFor.name}`} onClose={() => setHistoryFor(null)}>
           {payments.isPending ? (
             <p className="muted">Carregando…</p>
           ) : payments.isError ? (

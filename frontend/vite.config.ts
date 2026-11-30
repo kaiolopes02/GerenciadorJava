@@ -9,6 +9,7 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["icons/apple-touch-icon.png", "icons/favicon.svg", "fonts/*.woff2"],
       manifest: {
+        id: "/",
         name: "Minhas Finanças",
         short_name: "Finanças",
         description: "Controle financeiro pessoal: transações, objetivos e dívidas.",
@@ -22,12 +23,41 @@ export default defineConfig({
           { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
           { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
           { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
+        ],
+        shortcuts: [
+          {
+            name: "Nova transação",
+            short_name: "Transação",
+            url: "/transacoes",
+            icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }]
+          },
+          {
+            name: "Objetivos",
+            short_name: "Objetivos",
+            url: "/objetivos",
+            icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }]
+          }
+        ],
+        screenshots: [
+          {
+            src: "/screenshots/home-mobile.png",
+            sizes: "1080x1920",
+            type: "image/png",
+            form_factor: "narrow"
+          },
+          {
+            src: "/screenshots/home-wide.png",
+            sizes: "1920x1080",
+            type: "image/png",
+            form_factor: "wide"
+          }
         ]
       },
       workbox: {
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
-        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"]
+        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+        globIgnores: ["screenshots/**"]
       }
     })
   ],

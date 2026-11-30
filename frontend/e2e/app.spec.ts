@@ -128,8 +128,14 @@ test("cria transação e atualiza resumo, filtros e exclusão", async ({ page })
   await expect(page.getByText("Mercado E2E")).toBeVisible();
 
   await page.getByRole("button", { name: "Apagar" }).click();
-  const confirm = page.getByRole("alertdialog", { name: "Apagar transação" });
-  await confirm.getByRole("button", { name: "Excluir" }).click();
+  const undoToast = page.getByRole("status").filter({ hasText: "Transação apagada." });
+  await expect(undoToast).toBeVisible();
+  await expect(page.getByText("Mercado E2E")).toHaveCount(0);
+
+  await undoToast.getByRole("button", { name: "Desfazer" }).click();
+  await expect(page.getByText("Mercado E2E")).toBeVisible();
+
+  await page.getByRole("button", { name: "Apagar" }).click();
   await expect(page.getByText("Nenhuma transação neste mês. Use “Nova transação” para começar.")).toBeVisible();
 });
 
@@ -282,8 +288,8 @@ test("edita valor de objetivo e dívida", async ({ page }) => {
   await expect(goalModal).toBeHidden();
 
   const goalCard = page.locator("article.goal").filter({ hasText: "Reserva Edit" });
-  await goalCard.getByRole("button", { name: "Editar meta" }).click();
-  const goalEdit = page.getByRole("dialog", { name: "Editar valor do objetivo" });
+  await goalCard.getByRole("button", { name: "Editar" }).click();
+  const goalEdit = page.getByRole("dialog", { name: "Editar objetivo" });
   await expect(goalEdit.getByLabel("Meta (R$)")).toHaveValue("1000,00");
   await goalEdit.getByLabel("Meta (R$)").fill("1.500,00");
   await goalEdit.getByRole("button", { name: "Salvar" }).click();
@@ -299,8 +305,8 @@ test("edita valor de objetivo e dívida", async ({ page }) => {
   await expect(debtModal).toBeHidden();
 
   const debtCard = page.locator("article.debt").filter({ hasText: "Cartão Edit" });
-  await debtCard.getByRole("button", { name: "Editar total" }).click();
-  const debtEdit = page.getByRole("dialog", { name: "Editar valor da dívida" });
+  await debtCard.getByRole("button", { name: "Editar" }).click();
+  const debtEdit = page.getByRole("dialog", { name: "Editar dívida" });
   await expect(debtEdit.getByLabel("Valor total (R$)")).toHaveValue("200,00");
   await debtEdit.getByLabel("Valor total (R$)").fill("250,00");
   await debtEdit.getByRole("button", { name: "Salvar" }).click();
@@ -324,8 +330,8 @@ test("edita total depositado e pago", async ({ page }) => {
   await deposit.getByRole("button", { name: "Depositar" }).click();
   await expect(deposit).toBeHidden();
 
-  await goalCard.getByRole("button", { name: "Editar depositado" }).click();
-  const goalTotal = page.getByRole("dialog", { name: "Editar valor depositado" });
+  await goalCard.getByRole("button", { name: "Editar" }).click();
+  const goalTotal = page.getByRole("dialog", { name: "Editar objetivo" });
   await expect(goalTotal.getByLabel("Depositado (R$)")).toHaveValue("250,00");
   await goalTotal.getByLabel("Depositado (R$)").fill("400,00");
   await goalTotal.getByRole("button", { name: "Salvar" }).click();
@@ -348,8 +354,8 @@ test("edita total depositado e pago", async ({ page }) => {
   await payment.getByRole("button", { name: "Registrar" }).click();
   await expect(payment).toBeHidden();
 
-  await debtCard.getByRole("button", { name: "Editar pago" }).click();
-  const debtPaid = page.getByRole("dialog", { name: "Editar valor pago" });
+  await debtCard.getByRole("button", { name: "Editar" }).click();
+  const debtPaid = page.getByRole("dialog", { name: "Editar dívida" });
   await expect(debtPaid.getByLabel("Pago (R$)")).toHaveValue("50,00");
   await debtPaid.getByLabel("Pago (R$)").fill("150,00");
   await debtPaid.getByRole("button", { name: "Salvar" }).click();
@@ -489,4 +495,98 @@ test("cold start avisa e modal fecha com Esc", async ({ page }) => {
   await openNewTransaction(page);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Nova transação" })).toBeHidden();
+});
+
+test("valor com ponto de milhar é lido como mil reais", async ({ page }) => {
+  await waitForApp(page);
+  await createTransaction(page, { description: "Milhar E2E", amount: "1.234" });
+  await page.getByRole("link", { name: /Transações/ }).first().click();
+  const row = page.locator(".row").filter({ hasText: "Milhar E2E" });
+  await expect(row.locator(".amount")).toHaveText(/1\.234,00/);
+});
+
+test("busca, duplicar e atalhos de teclado", async ({ page }) => {  await waitForApp(page);
+  await createTransaction(page, { description: "Padaria do Zé", amount: "12,50" });
+  await page.getByRole("link", { name: /Transações/ }).first().click();
+
+  const search = page.getByLabel("Buscar transações");
+  await expect(search).toBeVisible();
+  await page.keyboard.press("/");
+  await expect(search).toBeFocused();
+  await search.fill("padaria");
+  await expect(page.getByText("Padaria do Zé")).toBeVisible();
+  await search.fill("zzz");
+  await expect(page.getByText("Nenhuma transação encontrada para a busca.")).toBeVisible();
+  await search.fill("");
+
+  await page.locator(".row").filter({ hasText: "Padaria do Zé" }).first().locator(".row-button").click();
+  const editModal = page.getByRole("dialog", { name: "Editar transação" });
+  await editModal.getByRole("button", { name: "Duplicar" }).click();
+  const duplicate = page.getByRole("dialog", { name: "Duplicar transação" });
+  await expect(duplicate.getByLabel("Descrição")).toHaveValue("Padaria do Zé");
+  await duplicate.getByRole("button", { name: "Salvar" }).click();
+  await expect(duplicate).toBeHidden();
+  await expect(page.locator(".row").filter({ hasText: "Padaria do Zé" })).toHaveCount(2);
+
+  await search.blur();
+  await page.keyboard.press("n");
+  const modal = page.getByRole("dialog", { name: "Nova transação" });
+  await expect(modal).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(modal).toBeHidden();
+});
+
+test("desfazer devolve a parcela exata", async ({ page }) => {
+  await waitForApp(page);
+  const modal = await openNewTransaction(page);
+  await modal.getByLabel("Data").fill(new Date().toISOString().slice(0, 10));
+  await modal.getByLabel("Descrição").fill("Notebook E2E");
+  await modal.getByLabel("Valor (R$)").fill("300,00");
+  await modal.getByLabel("Forma de pagamento").selectOption("credit");
+  await modal.getByLabel("Parcelas").fill("3");
+  await modal.getByRole("button", { name: "Salvar" }).click();
+  await expect(modal).toBeHidden();
+
+  await page.getByRole("link", { name: /Transações/ }).first().click();
+  const row = page.locator(".row").filter({ hasText: "Notebook E2E (1/3)" });
+  await expect(row).toBeVisible();
+  await row.getByRole("button", { name: "Apagar" }).click();
+  await expect(page.getByText("Notebook E2E (1/3)")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Desfazer" }).click();
+  await expect(page.getByText("Notebook E2E (1/3)")).toBeVisible();
+});
+
+test("apaga em lote e desfaz tudo", async ({ page }) => {
+  await waitForApp(page);
+  await createTransaction(page, { description: "Lote A", amount: "11,00" });
+  await createTransaction(page, { description: "Lote B", amount: "22,00" });
+
+  await page.getByRole("link", { name: /Transações/ }).first().click();
+  await page.getByRole("button", { name: "Selecionar" }).click();
+  await page.getByRole("button", { name: "Selecionar todas" }).click();
+  await expect(page.getByText("2 selecionadas")).toBeVisible();
+
+  await page.getByRole("button", { name: "Apagar selecionadas" }).click();
+  await expect(page.getByText("2 transações apagadas.")).toBeVisible();
+  await expect(page.getByText("Lote A")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Desfazer" }).click();
+  await expect(page.getByText("Lote A")).toBeVisible();
+  await expect(page.getByText("Lote B")).toBeVisible();
+});
+
+test("salva offline e sincroniza ao reconectar", async ({ page }) => {
+  await waitForApp(page);
+  const context = page.context();
+  await context.setOffline(true);
+
+  await createTransaction(page, { description: "Offline E2E", amount: "10,00" });
+  await expect(page.locator(".topbar-right .pill").filter({ hasText: "1 offline" })).toBeVisible();
+
+  await context.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+
+  await page.getByRole("link", { name: /Transações/ }).first().click();
+  await expect(page.getByText("Offline E2E")).toBeVisible();
 });

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
   Ellipsis,
@@ -15,7 +16,9 @@ import type { User } from "../api";
 import { monthLabel, shiftMonth } from "../format";
 import { useMonth } from "../month";
 import { Modal } from "./Modal";
+import { CardSkeleton } from "./Skeleton";
 import { TransactionModal } from "./TransactionModal";
+import { drain, outbox } from "../offline";
 
 const primary: Array<{ to: string; label: string; icon: LucideIcon }> = [
   { to: "/", label: "Início", icon: Home },
@@ -37,13 +40,66 @@ const sidebarLinks = [
   secondary[1]
 ];
 
+const titles: Record<string, string> = {
+  "/": "Início",
+  "/transacoes": "Transações",
+  "/objetivos": "Objetivos",
+  "/dividas": "Dívidas",
+  "/configuracoes": "Configurações",
+  "/privacidade": "Privacidade"
+};
+
 export function Layout({ user }: { user: User }) {
   const { month, setMonth } = useMonth();
   const location = useLocation();
+  const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const pending = useSyncExternalStore(outbox.subscribe, outbox.count);
+  const [synced, setSynced] = useState(0);
   const showMonth = location.pathname !== "/configuracoes" && location.pathname !== "/privacidade";
   const showFab = showMonth;
+
+  useEffect(() => {
+    document.title = `${titles[location.pathname] ?? "Início"} · Minhas Finanças`;
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "n" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const el = event.target as HTMLElement;
+      if (el.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      event.preventDefault();
+      setCreating(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      if (!navigator.onLine || outbox.count() === 0) return;
+      const sent = await drain();
+      if (cancelled || sent === 0) return;
+      setSynced(sent);
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["summary"] });
+    };
+    run();
+    window.addEventListener("online", run);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("online", run);
+    };
+  }, [queryClient]);
+
+  useEffect(() => {
+    if (!synced) return;
+    const timer = window.setTimeout(() => setSynced(0), 6000);
+    return () => window.clearTimeout(timer);
+  }, [synced]);
 
   const account = user.kind === "google" ? (
     <div className="user-chip">
@@ -111,6 +167,11 @@ export function Layout({ user }: { user: User }) {
             )}
           </div>
           <div className="topbar-right">
+            {pending > 0 && (
+              <span className="pill warn" title="Salvos neste aparelho; enviam quando a conexão voltar">
+                {pending} offline
+              </span>
+            )}
             {user.kind === "anonymous" && (
               <span className="pill warn" title="Salve com Google para não perder os dados">
                 sessão anônima
@@ -119,7 +180,9 @@ export function Layout({ user }: { user: User }) {
           </div>        </header>
 
         <main className="content" id="conteudo">
-          <Outlet />
+          <Suspense fallback={<div className="page"><CardSkeleton /></div>}>
+            <Outlet />
+          </Suspense>
         </main>
 
         <nav className="bottom-nav" aria-label="Seções">
@@ -191,6 +254,12 @@ export function Layout({ user }: { user: User }) {
       )}
 
       {creating && <TransactionModal onClose={() => setCreating(false)} />}
+
+      {synced > 0 && (
+        <div className="toast" role="status">
+          {synced} {synced === 1 ? "lançamento sincronizado." : "lançamentos sincronizados."}
+        </div>
+      )}
     </div>
   );
 }

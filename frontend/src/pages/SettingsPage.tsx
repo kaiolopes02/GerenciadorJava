@@ -158,8 +158,8 @@ export function SettingsPage({ user }: { user: User }) {
         </div>
       </div>
 
-      {message && <div className="card success">{message}</div>}
-      {error && <div className="card error">{error}</div>}
+      {message && <div className="card success" role="status">{message}</div>}
+      {error && <div className="card error" role="alert">{error}</div>}
 
       <section className="card">
         <header className="card-head"><h2>Conta</h2></header>
@@ -258,7 +258,7 @@ export function SettingsPage({ user }: { user: User }) {
           <div className="button-row">
             <label className="btn ghost file-btn">
               Importar JSON
-              <input type="file" accept="application/json,.json" hidden
+              <input type="file" accept="application/json,.json" className="file-input"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
                   if (file) importJson.mutate(file);
@@ -267,7 +267,7 @@ export function SettingsPage({ user }: { user: User }) {
             </label>
             <label className="btn ghost file-btn">
               Converter Excel
-              <input type="file" accept=".xlsx" hidden
+              <input type="file" accept=".xlsx" className="file-input"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
                   if (file) previewExcel.mutate(file);
@@ -289,6 +289,32 @@ export function SettingsPage({ user }: { user: User }) {
           iPhone/iPad (Safari): botão Compartilhar → “Adicionar à Tela de Início”.
           Desktop (Chrome/Edge): ícone de instalação na barra de endereço.
         </p>
+      </section>
+
+      <section className="card">
+        <header className="card-head"><h2>Como funciona</h2></header>
+        <ul className="help-list">
+          <li>
+            <strong>Sessão anônima.</strong> Os dados ficam neste navegador. Limpar cookies ou trocar
+            de aparelho perde o acesso; conecte o Google para manter a conta.
+          </li>
+          <li>
+            <strong>Dívidas a pagar e a receber.</strong> Em “A pagar” você registra o que deve;
+            em “A receber”, o que alguém deve a você. Cada pagamento parcial reduz o restante.
+          </li>
+          <li>
+            <strong>Parcelas.</strong> Compras no crédito podem ser divididas; cada parcela entra
+            no mês da fatura.
+          </li>
+          <li>
+            <strong>Backup.</strong> Exporte o JSON antes de trocar de aparelho. A importação
+            nunca apaga dados existentes.
+          </li>
+          <li>
+            <strong>Atalhos.</strong> <kbd>n</kbd> abre uma nova transação. Em Transações,{" "}
+            <kbd>/</kbd> foca a busca.
+          </li>
+        </ul>
       </section>
 
       <section className="card">

@@ -13,7 +13,9 @@ export function parseBRL(value: string): number | null {
   if (!cleaned) return null;
   const normalized = cleaned.includes(",")
     ? cleaned.replace(/\./g, "").replace(",", ".")
-    : cleaned;
+    : /^\d{1,3}(\.\d{3})+$/.test(cleaned)
+      ? cleaned.replace(/\./g, "")
+      : cleaned;
   const number = Number(normalized);
   if (!Number.isFinite(number)) return null;
   return Math.round(number * 100);
@@ -43,11 +45,6 @@ const monthNames = [
 export function monthLabel(month: string): string {
   const [year, m] = month.split("-").map(Number);
   return `${monthNames[m - 1] ?? ""} de ${year}`;
-}
-
-export function dateLabel(iso: string): string {
-  const [, month, day] = iso.split("-");
-  return `${day}/${month}`;
 }
 
 export function fullDateLabel(iso: string): string {

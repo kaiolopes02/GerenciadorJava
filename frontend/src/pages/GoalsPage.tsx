@@ -19,9 +19,10 @@ export function GoalsPage() {
   const [depositDate, setDepositDate] = useState(todayISO());
   const [historyFor, setHistoryFor] = useState<Goal | null>(null);
   const [editFor, setEditFor] = useState<Goal | null>(null);
-  const [goalValue, setGoalValue] = useState("");
-  const [editTotalFor, setEditTotalFor] = useState<Goal | null>(null);
-  const [depositedValue, setDepositedValue] = useState("");
+  const [editName, setEditName] = useState("");
+  const [editValue, setEditValue] = useState("");
+  const [editDeadline, setEditDeadline] = useState("");
+  const [editDeposited, setEditDeposited] = useState("");
   const [confirmGoal, setConfirmGoal] = useState<Goal | null>(null);
   const [confirmDeposit, setConfirmDeposit] = useState<Deposit | null>(null);
   const [error, setError] = useState("");
@@ -65,38 +66,26 @@ export function GoalsPage() {
 
   const edit = useMutation({
     mutationFn: async () => {
-      const targetCents = parseBRL(goalValue);
+      const targetCents = parseBRL(editValue);
       if (!targetCents) throw new Error("Informe o valor da meta.");
-      return api(`/goals/${editFor?.id}`, {
+      await api(`/goals/${editFor?.id}`, {
         method: "PUT",
         body: JSON.stringify({
-          name: editFor?.name,
+          name: editName,
           targetCents,
-          deadline: editFor?.deadline ?? null
+          deadline: editDeadline || null
         })
       });
+      const depositedCents = parseBRL(editDeposited) ?? 0;
+      if (depositedCents !== (editFor?.depositedCents ?? 0)) {
+        await api(`/goals/${editFor?.id}/deposits/total`, {
+          method: "PUT",
+          body: JSON.stringify({ totalCents: depositedCents })
+        });
+      }
     },
     onSuccess: () => {
       setEditFor(null);
-      setGoalValue("");
-      setError("");
-      invalidate();
-    },
-    onError: (err: Error) => setError(err.message)
-  });
-
-  const editDeposited = useMutation({
-    mutationFn: async () => {
-      const totalCents = parseBRL(depositedValue);
-      if (totalCents === null) throw new Error("Informe o valor depositado.");
-      return api(`/goals/${editTotalFor?.id}/deposits/total`, {
-        method: "PUT",
-        body: JSON.stringify({ totalCents })
-      });
-    },
-    onSuccess: () => {
-      setEditTotalFor(null);
-      setDepositedValue("");
       setError("");
       invalidate();
       queryClient.invalidateQueries({ queryKey: ["deposits"] });
@@ -153,7 +142,12 @@ export function GoalsPage() {
       {goals.isPending ? (
         <div className="grid cols-2"><CardSkeleton /><CardSkeleton /></div>
       ) : goals.isError ? (
-        <p className="error">Não foi possível carregar os objetivos.</p>
+        <div className="card error" role="alert">
+          <p>Não foi possível carregar os objetivos.</p>
+          <button type="button" className="btn ghost small" onClick={() => goals.refetch()}>
+            Tentar de novo
+          </button>
+        </div>
       ) : goals.data.items.length === 0 ? (
         <div className="card empty">Nenhum objetivo ainda. Crie o primeiro para começar a guardar.</div>
       ) : (
@@ -166,7 +160,8 @@ export function GoalsPage() {
                   <h2>{goal.name}</h2>
                   <span className="pill">{progress}%</span>
                 </header>
-                <div className="progress" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+                <div className="progress" role="progressbar" aria-label={`Progresso de ${goal.name}`}
+                  aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
                   <span style={{ width: `${progress}%` }} />
                 </div>
                 <p className="muted">
@@ -177,21 +172,16 @@ export function GoalsPage() {
                   <button type="button" className="btn small" onClick={() => { setError(""); setDepositFor(goal); }}>
                     Depositar
                   </button>
-                  <button type="button" className="btn ghost small" aria-label="Editar meta"
+                  <button type="button" className="btn ghost small"
                     onClick={() => {
                       setError("");
-                      setGoalValue(amountInput(goal.targetCents));
+                      setEditName(goal.name);
+                      setEditValue(amountInput(goal.targetCents));
+                      setEditDeadline(goal.deadline ?? "");
+                      setEditDeposited(amountInput(goal.depositedCents));
                       setEditFor(goal);
                     }}>
-                    Meta
-                  </button>
-                  <button type="button" className="btn ghost small" aria-label="Editar depositado"
-                    onClick={() => {
-                      setError("");
-                      setDepositedValue(amountInput(goal.depositedCents));
-                      setEditTotalFor(goal);
-                    }}>
-                    Depositado
+                    Editar
                   </button>
                   <button type="button" className="btn ghost small" onClick={() => setHistoryFor(goal)}>
                     Histórico ({goal.depositCount})
@@ -227,7 +217,7 @@ export function GoalsPage() {
                   onChange={(event) => setGoalDeadline(event.target.value)} />
               </label>
             </div>
-            {error && <p className="error">{error}</p>}
+            {error && <p className="error" role="alert">{error}</p>}
             <div className="form-actions">
               <button type="button" className="btn ghost" onClick={() => setCreating(false)}>Cancelar</button>
               <button type="submit" className="btn primary" disabled={create.isPending}>Salvar</button>
@@ -251,7 +241,7 @@ export function GoalsPage() {
                   onChange={(event) => setDepositDate(event.target.value)} />
               </label>
             </div>
-            {error && <p className="error">{error}</p>}
+            {error && <p className="error" role="alert">{error}</p>}
             <div className="form-actions">
               <button type="button" className="btn ghost" onClick={() => setDepositFor(null)}>Cancelar</button>
               <button type="submit" className="btn primary" disabled={deposit.isPending}>Depositar</button>
@@ -260,35 +250,33 @@ export function GoalsPage() {
         </Modal>
       )}
 
-      {editTotalFor && (
-        <Modal title="Editar valor depositado" onClose={() => setEditTotalFor(null)}>
-          <form className="form" onSubmit={(event) => { event.preventDefault(); editDeposited.mutate(); }}>
-            <label>
-              Depositado (R$)
-              <input type="text" inputMode="decimal" required placeholder="0,00" value={depositedValue}
-                onChange={(event) => setDepositedValue(event.target.value)} />
-            </label>
-            <p className="muted small">O total é ajustado nos depósitos mais recentes.</p>
-            {error && <p className="error">{error}</p>}
-            <div className="form-actions">
-              <button type="button" className="btn ghost" onClick={() => setEditTotalFor(null)}>Cancelar</button>
-              <button type="submit" className="btn primary" disabled={editDeposited.isPending}>
-                {editDeposited.isPending ? "Salvando…" : "Salvar"}
-              </button>
-            </div>
-          </form>
-        </Modal>
-      )}
-
       {editFor && (
-        <Modal title="Editar valor do objetivo" onClose={() => setEditFor(null)}>
+        <Modal title="Editar objetivo" onClose={() => setEditFor(null)}>
           <form className="form" onSubmit={(event) => { event.preventDefault(); edit.mutate(); }}>
             <label>
-              Meta (R$)
-              <input type="text" inputMode="decimal" required placeholder="0,00" value={goalValue}
-                onChange={(event) => setGoalValue(event.target.value)} />
+              Nome
+              <input type="text" required maxLength={80} value={editName}
+                onChange={(event) => setEditName(event.target.value)} />
             </label>
-            {error && <p className="error">{error}</p>}
+            <div className="form-row">
+              <label>
+                Meta (R$)
+                <input type="text" inputMode="decimal" required placeholder="0,00" value={editValue}
+                  onChange={(event) => setEditValue(event.target.value)} />
+              </label>
+              <label>
+                Prazo (opcional)
+                <input type="date" value={editDeadline}
+                  onChange={(event) => setEditDeadline(event.target.value)} />
+              </label>
+            </div>
+            <label>
+              Depositado (R$)
+              <input type="text" inputMode="decimal" required placeholder="0,00" value={editDeposited}
+                onChange={(event) => setEditDeposited(event.target.value)} />
+            </label>
+            <p className="muted small">O depositado é ajustado nos depósitos mais recentes.</p>
+            {error && <p className="error" role="alert">{error}</p>}
             <div className="form-actions">
               <button type="button" className="btn ghost" onClick={() => setEditFor(null)}>Cancelar</button>
               <button type="submit" className="btn primary" disabled={edit.isPending}>

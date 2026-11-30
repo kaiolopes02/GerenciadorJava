@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { Category, Transaction } from "../api";
 import { api } from "../api";
 import { amountInput, parseBRL, todayISO } from "../format";
+import { outbox } from "../offline";
 import { Modal } from "./Modal";
 
 interface FormState {
@@ -52,14 +53,23 @@ function formFromTransaction(transaction: Transaction): FormState {
 
 export function TransactionModal({
   transaction,
+  duplicate = false,
+  onDuplicate,
   onClose
 }: {
   transaction?: Transaction | null;
+  duplicate?: boolean;
+  onDuplicate?: () => void;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const isEdit = Boolean(transaction) && !duplicate;
   const [form, setForm] = useState<FormState>(() =>
-    transaction ? formFromTransaction(transaction) : emptyForm()
+    transaction
+      ? duplicate
+        ? { ...formFromTransaction(transaction), date: todayISO(), installments: "1" }
+        : formFromTransaction(transaction)
+      : emptyForm()
   );
   const [error, setError] = useState("");
 
@@ -78,9 +88,11 @@ export function TransactionModal({
     ) ?? true);
 
   const showInstallments =
-    !transaction && form.type === "expense" && form.paymentMethod === "credit";
+    !isEdit && form.type === "expense" && form.paymentMethod === "credit";
 
   const save = useMutation({
+    // "always": sem isso o React Query pausa a mutação offline e o modal fica preso em "Salvando…".
+    networkMode: "always",
     mutationFn: async (state: FormState) => {
       const amountCents = parseBRL(state.amount);
       if (!amountCents || amountCents <= 0) throw new Error("Informe um valor maior que zero.");
@@ -94,10 +106,23 @@ export function TransactionModal({
         note: state.note || null,
         installments: showInstallments ? Number(state.installments) || 1 : 1
       };
-      if (transaction) {
-        return api(`/transactions/${transaction.id}`, { method: "PUT", body: JSON.stringify(payload) });
+      if (isEdit) {
+        return api(`/transactions/${transaction?.id}`, { method: "PUT", body: JSON.stringify(payload) });
       }
-      return api("/transactions", { method: "POST", body: JSON.stringify(payload) });
+      // Offline de verdade: enfileira sem tentar a rede (POST pendente pode travar).
+      if (!navigator.onLine) {
+        outbox.enqueue(payload);
+        return { items: [], queued: true };
+      }
+      try {
+        return await api("/transactions", { method: "POST", body: JSON.stringify(payload) });
+      } catch (error) {
+        if (!navigator.onLine) {
+          outbox.enqueue(payload);
+          return { items: [], queued: true };
+        }
+        throw error;
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
@@ -108,7 +133,7 @@ export function TransactionModal({
   });
 
   return (
-    <Modal title={transaction ? "Editar transação" : "Nova transação"} onClose={onClose}>
+    <Modal title={duplicate ? "Duplicar transação" : isEdit ? "Editar transação" : "Nova transação"} onClose={onClose}>
       <form
         className="form"
         onSubmit={(event) => {
@@ -194,8 +219,13 @@ export function TransactionModal({
           <input type="text" maxLength={300} value={form.note}
             onChange={(event) => setForm({ ...form, note: event.target.value })} />
         </label>
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
         <div className="form-actions">
+          {isEdit && onDuplicate && (
+            <button type="button" className="btn ghost" onClick={onDuplicate}>
+              Duplicar
+            </button>
+          )}
           <button type="button" className="btn ghost" onClick={onClose}>Cancelar</button>
           <button type="submit" className="btn primary" disabled={save.isPending}>
             {save.isPending ? "Salvando…" : "Salvar"}

@@ -17,7 +17,9 @@ import java.util.Map;
 public class TransactionService {
 
     public static final String COLLECTION = "transactions";
+    public static final String TRASH = "transactions_trash";
     private static final int MAX_MONTH_ITEMS = 2000;
+    public static final int MAX_BULK = 200;
 
     private final Store store;
     private final CategoryService categories;
@@ -29,6 +31,8 @@ public class TransactionService {
 
     public record TxInput(String date, String description, Long amountCents, String type,
                           String categoryId, String paymentMethod, Integer installments, String note) {}
+
+    public record BulkInput(List<String> ids, String action, String categoryId) {}
 
     public List<Map<String, Object>> list(String ownerId, String month, String type, String categoryId) {
         String safeMonth = Validation.month(month);
@@ -113,8 +117,55 @@ public class TransactionService {
     }
 
     public void delete(String ownerId, String id) {
-        owned(ownerId, id);
+        Map<String, Object> doc = owned(ownerId, id);
+        doc.remove("id");
+        doc.put("deletedAt", Validation.now());
+        store.put(TRASH, id, doc);
         store.delete(COLLECTION, id);
+    }
+
+    /** Desfazer exato: devolve o mesmo id, com parcelas e grupo originais. */
+    public Map<String, Object> restore(String ownerId, String id) {
+        Map<String, Object> doc = store.get(TRASH, id)
+                .orElseThrow(() -> ApiException.notFound("Transação apagada não encontrada."));
+        Validation.ownerMatches(doc, ownerId);
+        if (store.get(COLLECTION, id).isPresent()) {
+            throw ApiException.conflict("already_exists", "Transação já está ativa.");
+        }
+        doc.remove("id");
+        doc.remove("deletedAt");
+        store.put(COLLECTION, id, doc);
+        store.delete(TRASH, id);
+        doc.put("id", id);
+        return doc;
+    }
+
+    public int deleteMany(String ownerId, List<String> ids) {
+        for (String id : ids) delete(ownerId, id);
+        return ids.size();
+    }
+
+    public int restoreMany(String ownerId, List<String> ids) {
+        int affected = 0;
+        for (String id : ids) {
+            restore(ownerId, id);
+            affected++;
+        }
+        return affected;
+    }
+
+    public int setCategoryMany(String ownerId, List<String> ids, String categoryId) {
+        String category = validateCategory(ownerId, categoryId);
+        int affected = 0;
+        for (String id : ids) {
+            Map<String, Object> doc = owned(ownerId, id);
+            doc.remove("id");
+            Docs.put(doc, "categoryId", category);
+            doc.put("updatedAt", Validation.now());
+            store.put(COLLECTION, id, doc);
+            affected++;
+        }
+        return affected;
     }
 
     private Map<String, Object> owned(String ownerId, String id) {

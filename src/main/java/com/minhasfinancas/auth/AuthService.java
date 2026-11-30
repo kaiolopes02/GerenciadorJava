@@ -20,7 +20,7 @@ import java.util.Optional;
 public class AuthService {
 
     public static final List<String> OWNED_COLLECTIONS = List.of(
-            "transactions", "categories", "goals", "goalDeposits", "debts", "debtPayments");
+            "transactions", "transactions_trash", "categories", "goals", "goalDeposits", "debts", "debtPayments");
 
     private static final Duration STATE_TTL = Duration.ofMinutes(10);
     private static final Duration TICKET_TTL = Duration.ofMinutes(5);

@@ -67,6 +67,32 @@ public class TransactionController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/transactions/{id}/restore")
+    public Map<String, Object> restore(@RequestAttribute("auth") AuthContext auth, @PathVariable String id) {
+        return transactions.restore(auth.userId(), id);
+    }
+
+    @PostMapping("/transactions/bulk")
+    public Map<String, Object> bulk(@RequestAttribute("auth") AuthContext auth,
+                                    @RequestBody TransactionService.BulkInput input) {
+        List<String> ids = input.ids() == null ? List.of() : input.ids();
+        if (ids.isEmpty() || ids.size() > TransactionService.MAX_BULK) {
+            throw ApiException.badRequest("Informe de 1 a " + TransactionService.MAX_BULK + " transações.");
+        }
+        if (!limiter.allow("docwrite:" + auth.userId(), props.rateLimit().writePerMinute(),
+                Duration.ofMinutes(1), ids.size())) {
+            throw ApiException.tooManyRequests("Muitas alterações. Aguarde um instante.");
+        }
+        String action = input.action() == null ? "" : input.action();
+        int affected = switch (action) {
+            case "delete" -> transactions.deleteMany(auth.userId(), ids);
+            case "restore" -> transactions.restoreMany(auth.userId(), ids);
+            case "category" -> transactions.setCategoryMany(auth.userId(), ids, input.categoryId());
+            default -> throw ApiException.badRequest("action deve ser delete, restore ou category.");
+        };
+        return Map.of("affected", affected);
+    }
+
     @GetMapping("/summary")
     public Map<String, Object> summary(@RequestAttribute("auth") AuthContext auth,
                                        @RequestParam(required = false) String month) {

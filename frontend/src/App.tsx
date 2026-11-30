@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, useEffect, useState } from "react";
 import { Route, Routes } from "react-router-dom";
 import type { User } from "./api";
 import { api, bootstrapSession, resetCsrf } from "./api";
@@ -7,11 +7,22 @@ import { Modal } from "./components/Modal";
 import { MonthProvider } from "./month";
 import { ThemeProvider } from "./theme";
 import { HomePage } from "./pages/HomePage";
-import { TransactionsPage } from "./pages/TransactionsPage";
-import { GoalsPage } from "./pages/GoalsPage";
-import { DebtsPage } from "./pages/DebtsPage";
-import { SettingsPage } from "./pages/SettingsPage";
-import { PrivacyPage } from "./pages/PrivacyPage";
+
+const TransactionsPage = lazy(() =>
+  import("./pages/TransactionsPage").then((m) => ({ default: m.TransactionsPage }))
+);
+const GoalsPage = lazy(() =>
+  import("./pages/GoalsPage").then((m) => ({ default: m.GoalsPage }))
+);
+const DebtsPage = lazy(() =>
+  import("./pages/DebtsPage").then((m) => ({ default: m.DebtsPage }))
+);
+const SettingsPage = lazy(() =>
+  import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
+);
+const PrivacyPage = lazy(() =>
+  import("./pages/PrivacyPage").then((m) => ({ default: m.PrivacyPage }))
+);
 
 type Phase = "loading" | "ready" | "error";
 
@@ -158,7 +169,7 @@ export function App() {
               </p>
               <input type="text" value={mergeText} onChange={(event) => setMergeText(event.target.value)}
                 aria-label="Confirmação de mesclagem" placeholder="MESCLAR" />
-              {mergeError && <p className="error">{mergeError}</p>}
+              {mergeError && <p className="error" role="alert">{mergeError}</p>}
               <div className="form-actions">
                 <button type="button" className="btn ghost" onClick={() => setMergeOpen(false)}>Agora não</button>
                 <button type="button" className="btn primary" disabled={mergeText !== "MESCLAR"} onClick={merge}>

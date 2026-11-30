@@ -7,7 +7,7 @@ import { CardSkeleton, ListSkeleton } from "../components/Skeleton";
 import { Donut } from "../components/Donut";
 import { TransactionModal } from "../components/TransactionModal";
 import { useMonth } from "../month";
-import { dateLabel, formatBRL } from "../format";
+import { fullDateLabel, formatBRL } from "../format";
 import { Link } from "react-router-dom";
 
 export function HomePage() {
@@ -56,7 +56,12 @@ export function HomePage() {
           </div>
         </div>
       ) : !data ? (
-        <div className="card error">Não foi possível carregar o resumo.</div>
+        <div className="card error" role="alert">
+          <p>Não foi possível carregar o resumo.</p>
+          <button type="button" className="btn ghost small" onClick={() => summary.refetch()}>
+            Tentar de novo
+          </button>
+        </div>
       ) : (
         <>
           <div className="card stat balance-card">
@@ -93,9 +98,23 @@ export function HomePage() {
           {summary.isPending ? (
             <div className="donut-placeholder skeleton" />
           ) : !data ? (
-            <p className="error">Não foi possível carregar o resumo.</p>
+            <div className="empty" role="alert">
+              <p>Não foi possível carregar o resumo.</p>
+              <button type="button" className="btn ghost small" onClick={() => summary.refetch()}>
+                Tentar de novo
+              </button>
+            </div>
           ) : data.incomeCents === 0 && data.expenseCents === 0 ? (
-            <p className="empty">Nenhuma movimentação neste mês. Comece registrando uma transação.</p>
+            <div className="empty">
+              <p>
+                <strong>Comece por aqui.</strong> Registre a primeira entrada ou saída do mês.
+                O gráfico aparece assim que houver movimento.
+              </p>
+              <button type="button" className="btn primary small" onClick={() => setCreating(true)}>
+                <Plus aria-hidden="true" />
+                Registrar primeira transação
+              </button>
+            </div>
           ) : (
             <div className="donut-layout">
               <Donut
@@ -134,6 +153,13 @@ export function HomePage() {
           </header>
           {transactions.isPending ? (
             <ListSkeleton />
+          ) : transactions.isError ? (
+            <div className="stack">
+              <p className="error" role="alert">Não foi possível carregar as transações.</p>
+              <button type="button" className="btn ghost small" onClick={() => transactions.refetch()}>
+                Tentar de novo
+              </button>
+            </div>
           ) : recent.length === 0 ? (
             <p className="empty">Sem transações neste mês.</p>
           ) : (
@@ -146,7 +172,7 @@ export function HomePage() {
                   <div className="row-main">
                     <span className="row-title">{tx.description}</span>
                     <span className="muted small">
-                      {dateLabel(tx.date)} · {categoryName(tx.categoryId)}
+                      {fullDateLabel(tx.date)} · {categoryName(tx.categoryId)}
                     </span>
                   </div>
                   <span className={tx.type === "income" ? "amount income" : "amount expense"}>
