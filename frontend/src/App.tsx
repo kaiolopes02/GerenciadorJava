@@ -15,7 +15,7 @@ import { PrivacyPage } from "./pages/PrivacyPage";
 
 type Phase = "loading" | "ready" | "error";
 
-const RETRY_AFTER_MS = 15_000;
+const RETRY_AFTER_MS = 60_000;
 
 const STAGES = [
   { at: 0, label: "Conectando…" },
