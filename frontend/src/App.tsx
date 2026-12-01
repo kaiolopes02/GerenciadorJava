@@ -1,4 +1,4 @@
-import { lazy, useEffect, useState } from "react";
+import { lazy, useEffect, useRef, useState } from "react";
 import { Route, Routes } from "react-router-dom";
 import type { User } from "./api";
 import { api, bootstrapSession, resetCsrf } from "./api";
@@ -27,6 +27,7 @@ const PrivacyPage = lazy(() =>
 type Phase = "loading" | "ready" | "error";
 
 const RETRY_AFTER_MS = 120_000;
+const SLOW_AFTER_S = 8;
 const ROTATE_MS = 20_000;
 
 const LOADING_MESSAGES = [
@@ -50,18 +51,25 @@ export function App() {
   const [mergeOpen, setMergeOpen] = useState(false);
   const [mergeText, setMergeText] = useState("");
   const [mergeError, setMergeError] = useState("");
+  const loadId = useRef(0);
+  const startedAt = useRef(Date.now());
 
   const load = (fresh = false) => {
+    const id = ++loadId.current;
+    startedAt.current = Date.now();
     setPhase("loading");
     setElapsed(0);
     if (fresh) resetCsrf();
     bootstrapSession()
       .then((data) => {
+        if (id !== loadId.current) return;
         setUser(data);
         setPhase("ready");
         setMergeOpen(Boolean(data.pendingMerge));
       })
-      .catch(() => setPhase("error"));
+      .catch(() => {
+        if (id === loadId.current) setPhase("error");
+      });
   };
 
   useEffect(() => {
@@ -77,7 +85,8 @@ export function App() {
 
   useEffect(() => {
     if (phase !== "loading") return;
-    const timer = window.setInterval(() => setElapsed((value) => value + 1), 1_000);
+    const tick = () => setElapsed(Math.floor((Date.now() - startedAt.current) / 1_000));
+    const timer = window.setInterval(tick, 1_000);
     return () => window.clearInterval(timer);
   }, [phase]);
 
@@ -99,28 +108,57 @@ export function App() {
   if (phase === "loading") {
     return (
       <div className="boot">
-        <div className="boot-mark">
-          <img src="/icons/favicon.svg" alt="" width={88} height={88} />
-        </div>
-        <h1>Minhas Finanças</h1>
-        <p className="boot-status" role="status" aria-live="polite">
-          <span key={message} className="boot-message">
-            {message}
-          </span>
-        </p>
-        <div className="boot-bar" role="progressbar" aria-label="Carregando">
-          <span />
-        </div>
-        {elapsed >= 3 && (
-          <span className="boot-elapsed" aria-hidden="true">
-            {elapsed}s
-          </span>
-        )}
-        {elapsedMs >= RETRY_AFTER_MS && (
-          <button type="button" className="btn ghost" onClick={() => load(true)}>
-            Tentar novamente
-          </button>
-        )}
+        <div className="boot-slot" aria-hidden="true" />
+        <section className="card boot-ticket">
+          <div className="tape-head">
+            <div className="store">
+              <h1>Minhas Finanças</h1>
+              <span>cupom de abertura</span>
+            </div>
+            <div className="stamp" aria-hidden="true">
+              abertura
+              <br />
+              <b>{elapsed}s</b>
+            </div>
+          </div>
+
+          <div className="ledger boot-ledger">
+            <div className="ledger-line">
+              <span className="label">Sessão</span>
+              <span className="rule" aria-hidden="true" />
+              <span className="val" role="status">
+                <span key={message} className="boot-message">
+                  {message}
+                </span>
+              </span>
+            </div>
+          </div>
+
+          <div className="boot-meter">
+            <div
+              className="boot-bar"
+              role="progressbar"
+              aria-label="Abrindo a sessão"
+              aria-valuetext={`${elapsed} ${elapsed === 1 ? "segundo" : "segundos"}`}
+            >
+              <span />
+            </div>
+            <p className="boot-meter-note">aguardando resposta do servidor</p>
+          </div>
+
+          {elapsed >= SLOW_AFTER_S && (
+            <p className="boot-hint">
+              O servidor gratuito dorme quando fica parado. A primeira abertura pode levar até um minuto.
+            </p>
+          )}
+
+          {elapsedMs >= RETRY_AFTER_MS && (
+            <button type="button" className="btn ghost" onClick={() => load(true)}>
+              Tentar novamente
+            </button>
+          )}
+        </section>
+        <p className="boot-foot">Sem cadastro. A sessão fica neste aparelho.</p>
       </div>
     );
   }
@@ -128,12 +166,24 @@ export function App() {
   if (phase === "error" || !user) {
     return (
       <div className="boot">
-        <div className="boot-mark">
-          <img src="/icons/favicon.svg" alt="" width={88} height={88} />
-        </div>
-        <h1>Não foi possível abrir a sessão</h1>
-        <p className="muted">Verifique a conexão e tente de novo.</p>
-        <button type="button" className="btn primary" onClick={() => load(true)}>Tentar novamente</button>
+        <div className="boot-slot" aria-hidden="true" />
+        <section className="card boot-ticket">
+          <div className="tape-head">
+            <div className="store">
+              <h1>Minhas Finanças</h1>
+              <span>cupom de abertura</span>
+            </div>
+            <div className="stamp boot-stamp-error" aria-hidden="true">
+              falha
+              <br />
+              <b>sessão</b>
+            </div>
+          </div>
+          <p className="boot-error-title" role="alert">Não foi possível abrir a sessão.</p>
+          <p className="boot-error-copy">Verifique a conexão e tente de novo.</p>
+          <button type="button" className="btn primary" onClick={() => load(true)}>Tentar novamente</button>
+        </section>
+        <p className="boot-foot">Sem cadastro. A sessão fica neste aparelho.</p>
       </div>
     );
   }

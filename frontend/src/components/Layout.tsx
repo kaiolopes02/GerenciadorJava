@@ -172,6 +172,18 @@ export function Layout({ user }: { user: User }) {
                 {pending} offline
               </span>
             )}
+            {user.kind === "google" && (
+              <span
+                className="pill ok session-chip"
+                title={user.email ? `Conectado como ${user.email}` : "Conta Google conectada"}
+              >
+                <span className="dot ok" aria-hidden="true" />
+                <span className="session-text">
+                  <span className="session-state">conectado</span>
+                  {user.email && <span className="session-mail">{user.email}</span>}
+                </span>
+              </span>
+            )}
             {user.kind === "anonymous" && (
               <span className="pill warn" title="Salve com Google para não perder os dados">
                 sessão anônima

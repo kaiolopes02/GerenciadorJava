@@ -10,6 +10,12 @@ Pessoa abrindo o app no celular durante o mês para saber quanto entrou, quanto 
 
 Mobile-first uma mão; WCAG 2.2 AA; PT-BR; PWA instalável; sem gamificação, sem dashboard corporativo, sem tendência passageira, sem esconder função.
 
+## Extensão — abertura e selo de conexão
+
+Abertura: o mesmo cupom saindo da fenda da impressora. Fenda em tinta, papel com picote, linha "Sessão" com a mensagem ao vivo, barra de impressão indeterminada, carimbo com o tempo decorrido e uma frase sobre o servidor adormecido a partir de 8 s. Nenhuma porcentagem falsa: a única medida real é o tempo. O erro usa o mesmo cupom com o carimbo "falha" em vermelho.
+
+Topo: com Google conectado, carimbo verde "conectado" com o e-mail em segunda linha; a sessão anônima mantém o aviso âmbar. Nenhum dos dois deixa o canto vazio.
+
 ## Direction contract
 
 THESIS: O mês é um cupom fiscal impresso: cada lançamento é item, cada categoria é subtotal, o saldo é TOTAL. Recusa o dashboard de cartões, o donut e o KPI colorido.
