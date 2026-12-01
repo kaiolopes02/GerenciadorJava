@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Pencil, Plus, Trash2, X } from "lucide-react";
+import { Pencil, Trash2, X } from "lucide-react";
 import type { Category, Transaction } from "../api";
 import { api } from "../api";
 import { ListSkeleton } from "../components/Skeleton";
@@ -114,9 +114,13 @@ export function TransactionsPage() {
   }, [undoIds]);
 
   // Filtros mudam a lista visível: seleção antiga apontaria para linhas escondidas.
+  const filterKey = `${month}|${type}|${categoryId}|${query}`;
+  const lastFilter = useRef(filterKey);
   useEffect(() => {
+    if (lastFilter.current === filterKey) return;
+    lastFilter.current = filterKey;
     setSelected(new Set());
-  }, [month, type, categoryId, query]);
+  }, [filterKey]);
 
   const toggleSelected = (id: string) => {
     setSelected((current) => {
@@ -152,10 +156,6 @@ export function TransactionsPage() {
           <h1>Transações</h1>
           <p className="muted">Filtros somam: tipo e categoria ao mesmo tempo.</p>
         </div>
-        <button type="button" className="btn primary" onClick={() => setForm({ transaction: null })}>
-          <Plus aria-hidden="true" />
-          Nova transação
-        </button>
       </div>
 
       <section className="card filter-bar">
@@ -264,8 +264,12 @@ export function TransactionsPage() {
                 <button type="button" className="row-main row-button" onClick={() => openEdit(tx)}>
                   <span className="row-title">{tx.description}</span>
                   <span className="muted small">
-                    {fullDateLabel(tx.date)} · {categoryName(tx.categoryId)} · {tx.paymentMethod}
-                    {tx.installments > 1 ? ` · ${tx.installmentIndex}/${tx.installments}` : ""}
+                    <span className="meta">{fullDateLabel(tx.date)}</span>
+                    <span className="meta">{categoryName(tx.categoryId)}</span>
+                    <span className="meta">{tx.paymentMethod}</span>
+                    {tx.installments > 1 && (
+                      <span className="meta">{tx.installmentIndex}/{tx.installments}</span>
+                    )}
                   </span>
                 </button>
                 <span className={tx.type === "income" ? "amount income" : "amount expense"}>

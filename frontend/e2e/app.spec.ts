@@ -9,8 +9,17 @@ async function waitForApp(page: import("@playwright/test").Page) {
   await expect(page.getByRole("heading", { name: "Início", level: 1 })).toBeVisible();
 }
 
+/** Data local, não UTC: depois das 21h em Brasília o UTC já está no dia seguinte. */
+function localDate() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
 async function openNewTransaction(page: import("@playwright/test").Page) {
-  await page.locator(".page-head").getByRole("button", { name: "Nova transação" }).click();
+  // O botão flutuante é a única ação primária de transação; o rótulo é o mesmo nas duas barras.
+  await page.getByRole("button", { name: "Nova transação" }).first().click();
   const modal = page.getByRole("dialog", { name: "Nova transação" });
   await expect(modal).toBeVisible();
   return modal;
@@ -26,7 +35,7 @@ async function createTransaction(
   }
 ) {
   const modal = await openNewTransaction(page);
-  await modal.getByLabel("Data").fill(new Date().toISOString().slice(0, 10));
+  await modal.getByLabel("Data").fill(localDate());
   await modal.getByLabel("Descrição").fill(transaction.description);
   await modal.getByLabel("Valor (R$)").fill(transaction.amount);
   if (transaction.type === "income") {
@@ -111,13 +120,14 @@ test("cria transação e atualiza resumo, filtros e exclusão", async ({ page })
   await waitForApp(page);
 
   await expect(page.locator(".page > .card").first()).toHaveClass(/balance-card/);
-  await expect(page.locator(".balance-card")).toContainText("Saldo do mês");
+  await expect(page.locator(".balance-card")).toContainText("Total do mês");
 
   await createTransaction(page, { description: "Mercado E2E", amount: "123,45" });
   await expect(page.getByText("Mercado E2E")).toBeVisible();
 
   await page.getByRole("link", { name: /Início/ }).first().click();
-  await expect(page.locator(".stat:not(.balance-card)").filter({ hasText: "Saídas" })).toContainText(/123,45/);
+  const exits = page.locator(".ledger-line").filter({ hasText: "Saídas" });
+  await expect(exits).toContainText(/123,45/);
   await expect(page.locator(".list").getByText("Mercado E2E")).toBeVisible();
 
   await page.getByRole("link", { name: /Transações/ }).first().click();
@@ -186,29 +196,26 @@ test("categorias e pagamento seguem o tipo da transação", async ({ page }) => 
   await page.keyboard.press("Escape");
 });
 
-test("atalho de nova transação abre modal e some nas configurações", async ({ page }) => {
+test("atalho de nova transação só existe onde a transação é a tarefa", async ({ page }) => {
   await page.goto("/objetivos");
   await expect(page.getByRole("heading", { name: "Objetivos", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Nova transação" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Novo objetivo" })).toBeVisible();
 
-  const mobile = await isMobile(page);
-  const fab = mobile ? page.locator(".nav-fab") : page.locator(".fab");
+  await page.goto("/");
+  const fab = (await isMobile(page)) ? page.locator(".nav-fab") : page.locator(".fab");
   await expect(fab).toBeVisible();
   await fab.click();
   const modal = page.getByRole("dialog", { name: "Nova transação" });
   await expect(modal).toBeVisible();
-  await expect(page).toHaveURL(/\/objetivos$/);
 
   await page.keyboard.press("Escape");
   await expect(modal).toBeHidden();
 
   await page.goto("/configuracoes");
   await expect(page.getByRole("heading", { name: "Configurações", level: 1 })).toBeVisible();
-  if (mobile) {
-    // No celular o + continua na barra inferior; no desktop o atalho flutuante some.
-    await expect(page.locator(".nav-fab")).toBeVisible();
-  } else {
-    await expect(page.locator(".fab")).toHaveCount(0);
-  }
+  await expect(page.locator(".fab")).toHaveCount(0);
+  await expect(page.locator(".nav-fab")).toHaveCount(0);
 });
 
 test("donut compromete o percentual da receita", async ({ page }) => {
@@ -223,7 +230,8 @@ test("donut compromete o percentual da receita", async ({ page }) => {
   await expect(
     page.getByRole("img", { name: /Gastos: 30% das entradas/ })
   ).toBeVisible();
-  await expect(page.getByText("gasto")).toBeVisible();
+  await expect(page.getByText(/renda gasta/i)).toBeVisible();
+  await expect(page.getByText("30% da renda")).toBeVisible();
   await expect(page.getByText("Disponível")).toBeVisible();
 });
 
@@ -545,7 +553,7 @@ test("busca, duplicar e atalhos de teclado", async ({ page }) => {  await waitFo
 test("desfazer devolve a parcela exata", async ({ page }) => {
   await waitForApp(page);
   const modal = await openNewTransaction(page);
-  await modal.getByLabel("Data").fill(new Date().toISOString().slice(0, 10));
+  await modal.getByLabel("Data").fill(localDate());
   await modal.getByLabel("Descrição").fill("Notebook E2E");
   await modal.getByLabel("Valor (R$)").fill("300,00");
   await modal.getByLabel("Forma de pagamento").selectOption("credit");

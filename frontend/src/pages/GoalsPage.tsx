@@ -149,7 +149,13 @@ export function GoalsPage() {
           </button>
         </div>
       ) : goals.data.items.length === 0 ? (
-        <div className="card empty">Nenhum objetivo ainda. Crie o primeiro para começar a guardar.</div>
+        <div className="card empty">
+          <p>Nenhum objetivo ainda. Crie o primeiro para começar a guardar.</p>
+          <button type="button" className="btn ghost small" onClick={() => { setError(""); setCreating(true); }}>
+            <Plus aria-hidden="true" />
+            Criar primeiro objetivo
+          </button>
+        </div>
       ) : (
         <div className="grid cols-2">
           {goals.data.items.map((goal) => {

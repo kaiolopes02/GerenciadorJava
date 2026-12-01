@@ -57,7 +57,7 @@ export function Layout({ user }: { user: User }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const pending = useSyncExternalStore(outbox.subscribe, outbox.count);
   const [synced, setSynced] = useState(0);
-  const showMonth = location.pathname !== "/configuracoes" && location.pathname !== "/privacidade";
+  const showMonth = location.pathname === "/" || location.pathname === "/transacoes";
   const showFab = showMonth;
 
   useEffect(() => {
@@ -185,7 +185,7 @@ export function Layout({ user }: { user: User }) {
           </Suspense>
         </main>
 
-        <nav className="bottom-nav" aria-label="Seções">
+        <nav className={showFab ? "bottom-nav" : "bottom-nav no-fab"} aria-label="Seções">
           {primary.slice(0, 2).map((link) => (
             <NavLink
               key={link.to}
@@ -197,10 +197,12 @@ export function Layout({ user }: { user: User }) {
               <span>{link.label}</span>
             </NavLink>
           ))}
-          <button type="button" className="btn primary nav-fab" aria-label="Nova transação"
-            onClick={() => setCreating(true)}>
-            <Plus aria-hidden="true" />
-          </button>
+          {showFab && (
+            <button type="button" className="btn primary nav-fab" aria-label="Nova transação"
+              onClick={() => setCreating(true)}>
+              <Plus aria-hidden="true" />
+            </button>
+          )}
           {primary.slice(2).map((link) => (
             <NavLink
               key={link.to}

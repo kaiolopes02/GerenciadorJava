@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T23:20:00-03:00",
+  "title": "Design System: Minhas Finanças",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Tinta de recibo",
+        "canonical": "#141414",
+        "tonalRamp": ["#0b0b0b", "#141414", "#2b2b2b", "#474747", "#6b6b6b", "#969696", "#c2c2c2", "#ededed"]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Papel térmico",
+        "canonical": "#fbfaf7",
+        "tonalRamp": ["#2a2721", "#4f4a41", "#7a7367", "#a39b8d", "#c8c1b2", "#e2ddd2", "#f2efe8", "#fbfaf7"]
+      },
+      "desk": {
+        "role": "neutral",
+        "displayName": "Mesa",
+        "canonical": "#e7e3da",
+        "tonalRamp": ["#2e2b25", "#4c4840", "#6f6a5f", "#918b7e", "#b0aa9c", "#cbc5b8", "#ddd8cc", "#e7e3da"]
+      },
+      "receipt-red": {
+        "role": "secondary",
+        "displayName": "Vermelho de estorno",
+        "canonical": "#b3261e",
+        "tonalRamp": ["#3d0c09", "#67130e", "#8e1c16", "#b3261e", "#d34a40", "#e57a70", "#f1aaa3", "#fbd9d5"]
+      },
+      "credit-green": {
+        "role": "tertiary",
+        "displayName": "Verde de crédito",
+        "canonical": "#1b5e43",
+        "tonalRamp": ["#082017", "#0f3527", "#154a36", "#1b5e43", "#2f8361", "#54a884", "#8ccbb2", "#cbeadb"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Saldo do mês; o único número que domina a tela." },
+      "headline": { "displayName": "Headline", "purpose": "Título de página, uma vez por tela." },
+      "title": { "displayName": "Title", "purpose": "Nome de objetivo, dívida e transação." },
+      "body": { "displayName": "Body", "purpose": "Texto corrente, limite de 68ch." },
+      "label": { "displayName": "Label", "purpose": "Rótulos de seção, botões e metadados em versalete mono." }
+    },
+    "shadows": [
+      { "name": "paper-lift", "value": "0 1px 0 #cfc9bc, 0 18px 34px -26px rgba(20,20,20,0.45)", "purpose": "Todo cartão em repouso sobre a mesa." },
+      { "name": "action-float", "value": "0 14px 26px -16px rgba(0,0,0,0.6)", "purpose": "Botão redondo de nova transação no desktop." },
+      { "name": "shelf", "value": "0 24px 60px -20px #000000", "purpose": "Aviso temporário e folha modal." }
+    ],
+    "motion": [
+      { "name": "ease-standard", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Transições de estado e entrada de folha." },
+      { "name": "t-fast", "value": "120ms", "purpose": "Cor de botão, foco e hover." },
+      { "name": "t-base", "value": "220ms", "purpose": "Largura de progresso e entrada de painel." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "480px" },
+      { "name": "md", "value": "640px" },
+      { "name": "lg", "value": "768px" },
+      { "name": "xl", "value": "1024px" },
+      { "name": "2xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "A única ação principal visível; tinta cheia sobre papel.",
+      "html": "<button class=\"ds-btn-primary\">+ Nova transação</button>",
+      "css": ".ds-btn-primary { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:0 14px; border:1px solid #141414; border-radius:2px; background:#141414; color:#fbfaf7; font-family:'Azeret Mono',ui-monospace,monospace; font-size:0.75rem; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; cursor:pointer; transition:background-color 120ms cubic-bezier(0.16,1,0.3,1); } .ds-btn-primary:hover { background:#3a362f; border-color:#3a362f; } .ds-btn-primary:focus-visible { outline:2px solid #141414; outline-offset:3px; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Ação secundária de edição, com borda tracejada e sem preenchimento.",
+      "html": "<button class=\"ds-btn-ghost\">Editar</button>",
+      "css": ".ds-btn-ghost { display:inline-flex; align-items:center; justify-content:center; min-height:40px; padding:0 10px; border:1px dashed #a9a294; border-radius:2px; background:transparent; color:#141414; font-family:'Azeret Mono',ui-monospace,monospace; font-size:0.6875rem; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; cursor:pointer; transition:background-color 120ms cubic-bezier(0.16,1,0.3,1), border-color 120ms; } .ds-btn-ghost:hover { background:#f3f0e8; border-color:#141414; } .ds-btn-ghost:focus-visible { outline:2px solid #141414; outline-offset:3px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo de papel com fio de 1px e texto mono tabular.",
+      "html": "<label class=\"ds-field\">Valor (R$)<input class=\"ds-input\" value=\"0,00\" /></label>",
+      "css": ".ds-field { display:flex; flex-direction:column; gap:4px; font-family:'Azeret Mono',ui-monospace,monospace; font-size:0.625rem; letter-spacing:0.14em; text-transform:uppercase; color:#5c574d; } .ds-input { min-height:46px; padding:0 10px; border:1px solid #a9a294; border-radius:2px; background:#fbfaf7; color:#141414; font-family:'Azeret Mono',ui-monospace,monospace; font-size:0.9375rem; font-variant-numeric:tabular-nums; } .ds-input:focus-visible { outline:2px solid #141414; outline-offset:0; border-color:#141414; }"
+    },
+    {
+      "name": "Receipt Card",
+      "kind": "card",
+      "refersTo": "card-receipt",
+      "description": "Cartão de papel com picote na borda superior; nenhuma borda completa.",
+      "html": "<section class=\"ds-card\"><h2 class=\"ds-card-title\">Despesas por categoria</h2><p>R$ 4.189,67</p></section>",
+      "css": ".ds-card { position:relative; padding:16px; background:#fbfaf7; border-radius:3px; box-shadow:0 1px 0 #cfc9bc, 0 18px 34px -26px rgba(20,20,20,0.45); } .ds-card::before { content:''; position:absolute; left:0; right:0; top:-5px; height:6px; background-image:radial-gradient(circle at 4px 0, transparent 3.6px, #fbfaf7 4px); background-size:8px 6px; background-repeat:repeat-x; transform:rotate(180deg); } .ds-card-title { margin:0 0 8px; font-family:'Public Sans',system-ui,sans-serif; font-size:0.875rem; letter-spacing:0.12em; text-transform:uppercase; color:#141414; }"
+    },
+    {
+      "name": "Sidebar Nav Item",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Item de talão no desktop; o ativo inverte para tinta cheia.",
+      "html": "<a class=\"ds-nav-item ds-nav-active\" href=\"#\">Transações</a>",
+      "css": ".ds-nav-item { display:flex; align-items:center; min-height:42px; padding:0 8px; border-bottom:1px dotted #cfc9bc; color:#5c574d; font-family:'Azeret Mono',ui-monospace,monospace; font-size:0.6875rem; letter-spacing:0.08em; text-transform:uppercase; text-decoration:none; } .ds-nav-item:hover { background:#f3f0e8; color:#141414; } .ds-nav-active { background:#141414; color:#fbfaf7; border-color:#141414; }"
+    },
+    {
+      "name": "Commitment Meter",
+      "kind": "custom",
+      "description": "Medidor impresso que substitui o gráfico de rosca: régua, barra chapada e percentual em mono.",
+      "html": "<div class=\"ds-meter\"><span class=\"ds-meter-value\">53%</span><span class=\"ds-meter-caption\">DA RENDA GASTA</span><span class=\"ds-meter-rule\"><i class=\"s0\"></i><i class=\"s1\"></i><i class=\"s2\"></i><i class=\"s3\"></i></span></div>",
+      "css": ".ds-meter { display:grid; grid-template-columns:1fr auto; align-items:baseline; gap:4px 8px; font-family:'Azeret Mono',ui-monospace,monospace; } .ds-meter-value { font-size:1.5rem; font-weight:600; letter-spacing:-0.03em; color:#141414; } .ds-meter-caption { justify-self:end; font-size:0.5625rem; letter-spacing:2px; color:#5c574d; } .ds-meter-rule { grid-column:1/-1; display:flex; height:26px; border-bottom:1px solid #a9a294; background:#eae6dc; } .ds-meter-rule i { height:100%; border-right:1px solid rgba(20,20,20,0.35); } .ds-meter-rule .s0 { width:29%; background:#141414; } .ds-meter-rule .s1 { width:11%; background:repeating-linear-gradient(45deg,#141414 0 1.6px,#fbfaf7 1.6px 5px); } .ds-meter-rule .s2 { width:4%; background:radial-gradient(#fbfaf7 0.9px,transparent 1px),#7a7367; background-size:4.6px 4.6px; } .ds-meter-rule .s3 { width:3%; background:repeating-linear-gradient(90deg,#fbfaf7 0 1.4px,transparent 1.4px 4.4px),#918b7e; }"
+    },
+    {
+      "name": "Brand Seal",
+      "kind": "custom",
+      "description": "Selo circular com picote e R$ central; marca do app, favicon e ícones do PWA.",
+      "html": "<span class=\"ds-seal\" aria-hidden=\"true\">R$</span>",
+      "css": ".ds-seal { position:relative; display:grid; place-items:center; width:64px; height:64px; border-radius:50%; background:#141414; color:#fbfaf7; font-family:'Azeret Mono',ui-monospace,monospace; font-size:24px; font-weight:600; letter-spacing:-0.04em; } .ds-seal::before { content:''; position:absolute; inset:-1px; border-radius:50%; background:radial-gradient(circle at 50% 0,#fbfaf7 2.4px,transparent 2.5px); background-size:100% 16.666%; background-repeat:no-repeat; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "O cupom do mês",
+    "overview": "O app é um cupom fiscal impresso que ganha vida: papel térmico sobre a mesa, tinta preta, fio pontilhado e um carimbo de cada lado. O mês é a fita; cada lançamento é um item; cada categoria é um subtotal; o saldo é o TOTAL no fim. A personalidade é de recibo, não de dashboard: densa, tabular, calma. Nada de cartão arredondado flutuando, nada de gráfico decorativo, nada de cor de marca espalhada. O que separa uma linha da outra é papel e tinta, não sombra. Dark mode é o mesmo cupom sob luz baixa: mesa e papel escurecem, a tinta clareia, o vermelho de estorno permanece.",
+    "keyCharacteristics": [
+      "Papel térmico, tinta e fio pontilhado como única materialidade.",
+      "Números sempre em mono tabular; rótulos em versalete espaçado.",
+      "Cabeçalho de cupom, fita de código de barras e picote como assinatura.",
+      "Cada categoria tem tom e hachura próprios na barra; cor nunca diferencia categoria.",
+      "Vermelho só para negativo, estorno e perigo; verde só para entrada."
+    ],
+    "rules": [
+      { "name": "The Two-Ink Rule", "body": "A tela inteira é papel e tinta. Cor só entra quando muda o significado de um número.", "section": "colors" },
+      { "name": "The No-Fill Rule", "body": "Nenhum cartão recebe preenchimento colorido; estado se marca com fio, carimbo ou inversão de tinta.", "section": "colors" },
+      { "name": "The Tabular Rule", "body": "Todo valor monetário usa Azeret Mono e font-variant-numeric: tabular-nums; colunas de dinheiro alinham pelo dígito.", "section": "typography" },
+      { "name": "The Stamp Rule", "body": "Rótulo de seção é versalete espaçado; nome de entidade nunca é versalete.", "section": "typography" },
+      { "name": "The Paper-Lift Rule", "body": "Sombra só indica que o papel está apoiado; nenhum elemento ganha sombra dura ou deslocada.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do manter todo valor em mono tabular, alinhado à direita.",
+      "Do usar picote só na borda superior e fio pontilhado como separador padrão.",
+      "Do deixar o TOTAL do mês como o maior número da tela.",
+      "Do diferenciar categoria por tom de tinta e hachura, com amostra do padrão na linha.",
+      "Do mostrar % da renda em cada categoria e no Disponível.",
+      "Do marcar negativo, estorno e perigo em vermelho; positivo e quitado em verde.",
+      "Do manter foco visível de 2 px e alvos de toque de no mínimo 44 px."
+    ],
+    "donts": [
+      "Don't usar gradiente, vidro, sombra dura ou canto arredondado grande.",
+      "Don't preencher cartão com cor de marca.",
+      "Don't usar cor de categoria no gráfico ou na legenda; cor só carrega significado financeiro.",
+      "Don't voltar com gráfico de rosca, KPI colorido ou cartão de ícone como estrutura.",
+      "Don't usar versalete em nome de objetivo, dívida ou transação.",
+      "Don't esconder ação atrás de minimalismo: toda função continua encontrável."
+    ]
+  }
+}
