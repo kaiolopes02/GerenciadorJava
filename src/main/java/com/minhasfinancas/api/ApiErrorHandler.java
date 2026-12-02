@@ -1,6 +1,7 @@
 package com.minhasfinancas.api;
 
 import com.minhasfinancas.security.SecurityFilter.PayloadTooLargeException;
+import org.apache.catalina.connector.ClientAbortException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -47,6 +48,11 @@ public class ApiErrorHandler {
             }
         }
         return ResponseEntity.badRequest().body(body("bad_request", "Corpo da requisição inválido."));
+    }
+
+    @ExceptionHandler(ClientAbortException.class)
+    public void handleClientAbort() {
+        // Cliente fechou a conexão durante um asset (comum em PWA): não há o que responder.
     }
 
     @ExceptionHandler(Exception.class)

@@ -25,7 +25,8 @@ public class LoadSimulation extends Simulation {
     private final int users = Integer.getInteger("users", 100);
     private final int ramp = Integer.getInteger("ramp", 30);
     private final int hold = Integer.getInteger("hold", 60);
-    private final String baseUrl = System.getProperty("baseUrl", "http://localhost:8080");
+    private final String baseUrl = System.getProperty("baseUrl",
+            System.getenv().getOrDefault("BASE_URL", "http://localhost:8080"));
 
     private final HttpProtocolBuilder protocol = http
             .baseUrl(baseUrl)

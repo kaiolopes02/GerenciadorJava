@@ -3,6 +3,7 @@ package com.minhasfinancas;
 import com.minhasfinancas.auth.RateLimiter;
 import com.minhasfinancas.debts.DebtService;
 import com.minhasfinancas.goals.GoalService;
+import com.minhasfinancas.security.SecurityFilter;
 import com.minhasfinancas.store.InMemoryStore;
 import com.minhasfinancas.store.Store;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,13 @@ class SecurityUnitTest {
         assertThat(limiter.allow("k", 2, Duration.ofMinutes(1), 3)).isFalse();
         assertThat(limiter.allow("k", 2, Duration.ofMinutes(1), 2)).isTrue();
         assertThat(limiter.allow("k", 2, Duration.ofMinutes(1), 1)).isFalse();
+    }
+
+    @Test
+    void forwardedForUsesLastHopSoClientCannotSpoofRateLimitKey() {
+        assertThat(SecurityFilter.lastForwardedIp("1.2.3.4, 9.9.9.9", "10.0.0.1"))
+                .isEqualTo("9.9.9.9");
+        assertThat(SecurityFilter.lastForwardedIp("  ", "10.0.0.1")).isEqualTo("10.0.0.1");
     }
 
     @Test

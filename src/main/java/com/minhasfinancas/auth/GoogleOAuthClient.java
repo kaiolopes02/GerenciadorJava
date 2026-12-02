@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.minhasfinancas.api.ApiException;
 import com.minhasfinancas.config.AppProperties;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -23,7 +24,15 @@ public class GoogleOAuthClient {
 
     private final AppProperties props;
     private final ObjectMapper mapper;
-    private final RestClient http = RestClient.builder().build();
+    private final RestClient http = buildHttp();
+
+    private static RestClient buildHttp() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        // Sem timeout, um Google lento prende threads do servidor sob carga.
+        factory.setConnectTimeout(5_000);
+        factory.setReadTimeout(10_000);
+        return RestClient.builder().requestFactory(factory).build();
+    }
 
     public GoogleOAuthClient(AppProperties props, ObjectMapper mapper) {
         this.props = props;

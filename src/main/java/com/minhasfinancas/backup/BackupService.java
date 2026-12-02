@@ -37,7 +37,7 @@ public class BackupService {
     private static final List<String> COLLECTIONS = List.of(
             "transactions", "categories", "goals", "goalDeposits", "debts", "debtPayments");
     private static final int MAX_IMPORT_ITEMS = 20_000;
-    private static final Set<String> DATE_REQUIRED = Set.of("transactions", "goalDeposits", "debtPayments");
+    private static final Set<String> CATEGORY_KINDS = Set.of("income", "expense", "both");
     private static final DateTimeFormatter BR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     static {
@@ -94,13 +94,10 @@ public class BackupService {
             }
             for (Object item : list) {
                 if (!(item instanceof Map<?, ?> map)) continue;
-                Map<String, Object> doc = new LinkedHashMap<>((Map<String, Object>) map);
-                String id = Docs.str(doc, "id");
-                doc.remove("id");
+                Map<String, Object> rawDoc = (Map<String, Object>) map;
+                Map<String, Object> doc = sanitize(collection, rawDoc);
+                String id = Docs.str(rawDoc, "id");
                 doc.put("ownerId", ownerId);
-                if (DATE_REQUIRED.contains(collection)) {
-                    doc.put("date", Validation.date(Docs.str(doc, "date"), "date"));
-                }
                 Map<String, Object> existing = id == null || id.isBlank()
                         ? null : store.get(collection, id).orElse(null);
                 if (existing != null) {
@@ -111,7 +108,6 @@ public class BackupService {
                     // Id de outro dono nunca é sobrescrito: importa como documento novo.
                     id = Validation.newId();
                 }
-                doc.putIfAbsent("createdAt", Validation.now());
                 store.put(collection, id == null || id.isBlank() ? Validation.newId() : id, doc);
                 in++;
             }
@@ -119,6 +115,98 @@ public class BackupService {
             skipped.put(collection, skip);
         }
         return Map.of("imported", imported, "skipped", skipped);
+    }
+
+    /**
+     * Import não é mass assignment: só os campos conhecidos entram, já validados.
+     * Sem isso, um backup hostil grava amountCents="abc" e quebra a listagem depois.
+     */
+    private static Map<String, Object> sanitize(String collection, Map<String, Object> raw) {
+        Map<String, Object> doc = new LinkedHashMap<>();
+        switch (collection) {
+            case "transactions" -> {
+                doc.put("date", Validation.date(Docs.str(raw, "date"), "date"));
+                doc.put("description", Validation.text(Docs.str(raw, "description"), "description", 120));
+                doc.put("amountCents", Validation.positiveCents(cents(raw, "amountCents"), "amountCents"));
+                doc.put("type", Validation.oneOf(Docs.str(raw, "type"), Validation.TX_TYPES, "type"));
+                Docs.put(doc, "paymentMethod", optionalOneOf(Docs.str(raw, "paymentMethod"),
+                        Validation.PAYMENT_METHODS, "paymentMethod"));
+                Docs.put(doc, "categoryId", Validation.optionalText(Docs.str(raw, "categoryId"), 64));
+                Docs.put(doc, "note", Validation.optionalText(Docs.str(raw, "note"), 300));
+                doc.put("installments", boundedInt(raw, "installments", 1, 48, 1));
+                doc.put("installmentIndex", boundedInt(raw, "installmentIndex", 1, 48, 1));
+                Docs.put(doc, "installmentGroup", Validation.optionalText(Docs.str(raw, "installmentGroup"), 64));
+            }
+            case "categories" -> {
+                doc.put("name", Validation.text(Docs.str(raw, "name"), "name", 60));
+                String color = Docs.str(raw, "color", "#64748b");
+                if (!color.matches("^#[0-9a-fA-F]{6}$")) {
+                    throw ApiException.badRequest("color deve estar no formato #rrggbb.");
+                }
+                doc.put("color", color);
+                doc.put("kind", Validation.oneOf(Docs.str(raw, "kind", "expense"), CATEGORY_KINDS, "kind"));
+            }
+            case "goals" -> {
+                doc.put("name", Validation.text(Docs.str(raw, "name"), "name", 80));
+                doc.put("targetCents", Validation.positiveCents(cents(raw, "targetCents"), "targetCents"));
+                Docs.put(doc, "deadline", Validation.optionalDate(Docs.str(raw, "deadline"), "deadline"));
+            }
+            case "goalDeposits" -> {
+                doc.put("goalId", Validation.text(Docs.str(raw, "goalId"), "goalId", 64));
+                doc.put("amountCents", Validation.positiveCents(cents(raw, "amountCents"), "amountCents"));
+                doc.put("date", Validation.date(Docs.str(raw, "date"), "date"));
+                Docs.put(doc, "note", Validation.optionalText(Docs.str(raw, "note"), 200));
+            }
+            case "debts" -> {
+                doc.put("name", Validation.text(Docs.str(raw, "name"), "name", 80));
+                doc.put("kind", Validation.oneOf(Docs.str(raw, "kind"), Validation.DEBT_KINDS, "kind"));
+                doc.put("totalCents", Validation.positiveCents(cents(raw, "totalCents"), "totalCents"));
+                Docs.put(doc, "dueDate", Validation.optionalDate(Docs.str(raw, "dueDate"), "dueDate"));
+            }
+            case "debtPayments" -> {
+                doc.put("debtId", Validation.text(Docs.str(raw, "debtId"), "debtId", 64));
+                doc.put("amountCents", Validation.positiveCents(cents(raw, "amountCents"), "amountCents"));
+                doc.put("date", Validation.date(Docs.str(raw, "date"), "date"));
+                Docs.put(doc, "note", Validation.optionalText(Docs.str(raw, "note"), 200));
+            }
+            default -> throw ApiException.badRequest("Coleção desconhecida no backup.");
+        }
+        doc.put("createdAt", Validation.now());
+        return doc;
+    }
+
+    private static String optionalOneOf(String value, Set<String> allowed, String field) {
+        return value == null || value.isBlank() ? null : Validation.oneOf(value, allowed, field);
+    }
+
+    private static Long cents(Map<String, Object> raw, String key) {
+        Object value = raw.get(key);
+        if (value instanceof Number number) return number.longValue();
+        if (value instanceof String text) {
+            try {
+                return Long.parseLong(text.trim());
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private static int boundedInt(Map<String, Object> raw, String key, int min, int max, int fallback) {
+        Object value = raw.get(key);
+        if (value == null) return fallback;
+        long number;
+        if (value instanceof Number n) {
+            number = n.longValue();
+        } else {
+            try {
+                number = Long.parseLong(value.toString().trim());
+            } catch (NumberFormatException e) {
+                throw ApiException.badRequest(key + " inválido.");
+            }
+        }
+        if (number < min || number > max) throw ApiException.badRequest(key + " fora do intervalo.");
+        return (int) number;
     }
 
     public Map<String, Object> importTransactions(String ownerId, List<Map<String, Object>> items, String mode) {

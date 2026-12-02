@@ -37,6 +37,26 @@ class SecurityFixTest {
     }
 
     @Test
+    void percentEncodedApiPathStillRequiresAuth() throws Exception {
+        // Sem decodificar o path, o filtro veria "/%61pi/..." e liberaria a rota.
+        mvc.perform(get(java.net.URI.create("/%61pi/v1/transactions")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void backupImportCannotStoreTypeConfusedAmounts() throws Exception {
+        String session = TestSupport.anonymous(mvc);
+        var response = TestSupport.post(mvc, session, "/api/v1/backup/import", Map.of(
+                "transactions", List.of(Map.of(
+                        "date", "2026-11-05", "description", "veneno",
+                        "amountCents", "abc", "type", "expense"))));
+        assertThat(response.getStatus()).isEqualTo(400);
+        // A listagem continua saudável: nenhum documento inválido entrou.
+        assertThat(TestSupport.get(mvc, session, "/api/v1/transactions?month=2026-11").getStatus())
+                .isEqualTo(200);
+    }
+
+    @Test
     void anonymousCreationRejectsForeignOrigin() throws Exception {
         mvc.perform(post("/api/v1/auth/anonymous").header("Origin", "https://evil.example"))
                 .andExpect(status().isForbidden());

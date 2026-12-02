@@ -20,6 +20,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 import java.io.IOException;
 import java.time.Duration;
@@ -40,6 +41,9 @@ public class SecurityFilter extends OncePerRequestFilter {
     private static final Set<String> PUBLIC_POST = Set.of("/api/v1/auth/anonymous");
     private static final Set<String> UNSAFE = Set.of("POST", "PUT", "PATCH", "DELETE");
     private static final long MAX_JSON_BODY = 8L * 1024 * 1024;
+    // Mesma decodificação e limpeza que o Spring usa no roteamento: sem isso,
+    // /%61pi/v1/... chega ao controller sem passar pelo gate de autenticação.
+    private static final UrlPathHelper PATH_HELPER = new UrlPathHelper();
 
     public static class PayloadTooLargeException extends IOException {
         public PayloadTooLargeException() {
@@ -68,8 +72,9 @@ public class SecurityFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         addSecurityHeaders(response, request);
-        // Routing ignores matrix parameters; the gate must use the same path.
-        String path = request.getRequestURI().replaceAll(";[^/]*", "");
+        // O gate precisa enxergar exatamente o caminho que o roteamento enxerga:
+        // decodificado, sem matriz e sem segmentos vazios.
+        String path = PATH_HELPER.getPathWithinApplication(request);
         String method = request.getMethod().toUpperCase(Locale.ROOT);
 
         if (!path.startsWith("/api/")) {
@@ -233,10 +238,21 @@ public class SecurityFilter extends OncePerRequestFilter {
         if (props.trustProxy()) {
             String forwarded = request.getHeader("X-Forwarded-For");
             if (forwarded != null && !forwarded.isBlank()) {
-                return forwarded.split(",")[0].trim();
+                // O proxy confiável acrescenta o IP real ao final. Usar o primeiro
+                // valor deixaria o cliente forjar o header e furar o rate limit.
+                return lastForwardedIp(forwarded, request.getRemoteAddr());
             }
         }
         return request.getRemoteAddr();
+    }
+
+    public static String lastForwardedIp(String forwarded, String fallback) {
+        String[] parts = forwarded.split(",");
+        for (int i = parts.length - 1; i >= 0; i--) {
+            String candidate = parts[i].trim();
+            if (!candidate.isEmpty()) return candidate;
+        }
+        return fallback;
     }
 
     static String readCookie(HttpServletRequest request, String name) {

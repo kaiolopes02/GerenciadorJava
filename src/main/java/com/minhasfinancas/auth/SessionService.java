@@ -121,6 +121,8 @@ public class SessionService {
                 null, null, null, null, false, null)) {
             store.delete("sessions", Docs.str(session, "id"));
         }
+        // Sem isso, a sessão revogada continua valendo no cache por até 15s.
+        cache.entrySet().removeIf(entry -> entry.getValue().userId().equals(userId));
     }
 
     public static String hash(String token) {
