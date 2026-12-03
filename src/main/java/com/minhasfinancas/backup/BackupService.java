@@ -342,7 +342,7 @@ public class BackupService {
                     if (categoryCol != null) item.put("categoryName", text(row.getCell(categoryCol)));
                     if (installmentsCol != null) {
                         String raw = text(row.getCell(installmentsCol));
-                        if (!raw.isBlank()) item.put("installments", (int) Double.parseDouble(raw.replaceAll("[^0-9]", "0")));
+                        if (!raw.isBlank()) item.put("installments", Integer.parseInt(raw.replaceAll("[^0-9]", "0")));
                     }
                     items.add(item);
                 } catch (RuntimeException e) {
