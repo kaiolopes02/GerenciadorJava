@@ -1018,6 +1018,33 @@ kbd {
 .boot-error-copy { margin: 0; color: var(--muted); font-size: 0.8125rem; line-height: 1.5; }
 .boot-ticket .btn { width: 100%; }
 
+.consent-ticket { width: min(520px, calc(100vw - 24px)); }
+.consent-body { margin-top: var(--s3); }
+.consent-body p { margin: 0; font-size: 0.875rem; line-height: 1.55; }
+.consent-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.consent-check input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  accent-color: var(--ink);
+}
+.legal-standalone {
+  min-height: 100dvh;
+  padding: calc(var(--s5) + env(safe-area-inset-top)) var(--s3)
+    calc(var(--s6) + env(safe-area-inset-bottom));
+  background: var(--desk);
+}
+.legal-standalone .page { margin: 0 auto; }
+
 @keyframes boot-print {
   from { transform: translateX(-110%); }
   to { transform: translateX(480%); }

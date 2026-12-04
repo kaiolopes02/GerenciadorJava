@@ -15,9 +15,12 @@ public record AppProperties(
         Firebase firebase,
         Retention retention,
         RateLimit rateLimit,
-        String lgpdContact
+        String lgpdContact,
+        Legal legal
 ) {
     public record Session(String cookieName, boolean secure) {}
+
+    public record Legal(String termsVersion, String privacyVersion) {}
 
     public record Google(String clientId, String clientSecret) {
         public boolean configured() {

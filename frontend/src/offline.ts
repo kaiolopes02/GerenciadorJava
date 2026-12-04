@@ -46,6 +46,10 @@ export const outbox = {
   },
   remove(id: string) {
     commit(items.filter((item) => item.id !== id));
+  },
+  /** Some com os dados financeiros pendentes deste aparelho (sair ou apagar conta). */
+  clear() {
+    commit([]);
   }
 };
 

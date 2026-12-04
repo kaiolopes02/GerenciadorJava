@@ -29,6 +29,9 @@ app:
   trust-proxy: ${TRUST_PROXY:false}
   store: ${APP_STORE:firestore}
   lgpd-contact: ${LGPD_CONTACT:kaiolopes2003@gmail.com}
+  legal:
+    terms-version: ${TERMS_VERSION:2026-12-04}
+    privacy-version: ${PRIVACY_VERSION:2026-12-04}
   session:
     cookie-name: ${COOKIE_NAME:fin-session}
     secure: ${COOKIE_SECURE:false}

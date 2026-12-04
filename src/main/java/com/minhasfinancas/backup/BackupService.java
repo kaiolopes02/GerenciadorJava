@@ -58,6 +58,15 @@ public class BackupService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("version", 1);
         out.put("exportedAt", Instant.now().toString());
+        store.get("users", ownerId).ifPresent(user -> {
+            Map<String, Object> profile = new LinkedHashMap<>();
+            for (String key : List.of("kind", "email", "name", "picture", "createdAt",
+                    "termsVersion", "privacyVersion", "consentAt")) {
+                profile.put(key, user.get(key));
+            }
+            profile.values().removeIf(java.util.Objects::isNull);
+            out.put("profile", profile);
+        });
         for (String collection : COLLECTIONS) {
             List<Map<String, Object>> docs = new ArrayList<>();
             for (Map<String, Object> doc : store.query(collection, Map.of("ownerId", ownerId),

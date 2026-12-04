@@ -4,8 +4,22 @@ async function isMobile(page: import("@playwright/test").Page) {
   return page.evaluate(() => window.innerWidth < 1024);
 }
 
+async function openApp(page: import("@playwright/test").Page, path = "/") {
+  await page.goto(path);
+  const accept = page.getByRole("button", { name: "Aceitar e continuar" });
+  const appeared = await accept
+    .waitFor({ state: "visible", timeout: 4000 })
+    .then(() => true)
+    .catch(() => false);
+  if (appeared) {
+    await page.getByRole("checkbox").check();
+    await accept.click();
+    await expect(accept).toBeHidden();
+  }
+}
+
 async function waitForApp(page: import("@playwright/test").Page) {
-  await page.goto("/");
+  await openApp(page, "/");
   await expect(page.getByRole("heading", { name: "Início", level: 1 })).toBeVisible();
 }
 
@@ -96,7 +110,7 @@ test("sessão anônima carrega as áreas principais", async ({ page }) => {
 });
 
 test("mobile: barra inferior com + central e sheet Mais pelo teclado", async ({ page }) => {
-  await page.goto("/");
+  await openApp(page, "/");
   test.skip(!(await isMobile(page)), "layout desktop usa sidebar");
 
   const nav = page.getByRole("navigation", { name: "Seções" }).first();
@@ -197,12 +211,12 @@ test("categorias e pagamento seguem o tipo da transação", async ({ page }) => 
 });
 
 test("atalho de nova transação só existe onde a transação é a tarefa", async ({ page }) => {
-  await page.goto("/objetivos");
+  await openApp(page, "/objetivos");
   await expect(page.getByRole("heading", { name: "Objetivos", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Nova transação" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Novo objetivo" })).toBeVisible();
 
-  await page.goto("/");
+  await openApp(page, "/");
   const fab = (await isMobile(page)) ? page.locator(".nav-fab") : page.locator(".fab");
   await expect(fab).toBeVisible();
   await fab.click();
@@ -212,7 +226,7 @@ test("atalho de nova transação só existe onde a transação é a tarefa", asy
   await page.keyboard.press("Escape");
   await expect(modal).toBeHidden();
 
-  await page.goto("/configuracoes");
+  await openApp(page, "/configuracoes");
   await expect(page.getByRole("heading", { name: "Configurações", level: 1 })).toBeVisible();
   await expect(page.locator(".fab")).toHaveCount(0);
   await expect(page.locator(".nav-fab")).toHaveCount(0);
@@ -263,7 +277,7 @@ test("donut sem receita mostra zero sem NaN", async ({ page }) => {
 });
 
 test("objetivo recebe depósito e mostra progresso", async ({ page }) => {
-  await page.goto("/objetivos");
+  await openApp(page, "/objetivos");
   await expect(page.getByRole("heading", { name: "Objetivos", level: 1 })).toBeVisible();
 
   await page.getByRole("button", { name: "Novo objetivo" }).click();
@@ -293,7 +307,7 @@ test("objetivo recebe depósito e mostra progresso", async ({ page }) => {
 });
 
 test("edita valor de objetivo e dívida", async ({ page }) => {
-  await page.goto("/objetivos");
+  await openApp(page, "/objetivos");
   await page.getByRole("button", { name: "Novo objetivo" }).click();
   const goalModal = page.getByRole("dialog", { name: "Novo objetivo" });
   await goalModal.getByLabel("Nome").fill("Reserva Edit");
@@ -310,7 +324,7 @@ test("edita valor de objetivo e dívida", async ({ page }) => {
   await expect(goalEdit).toBeHidden();
   await expect(goalCard).toContainText(/R\$\s*1\.500,00/);
 
-  await page.goto("/dividas");
+  await openApp(page, "/dividas");
   await page.getByRole("button", { name: "Nova dívida" }).click();
   const debtModal = page.getByRole("dialog", { name: "Nova dívida a pagar" });
   await debtModal.getByLabel("Nome").fill("Cartão Edit");
@@ -329,7 +343,7 @@ test("edita valor de objetivo e dívida", async ({ page }) => {
 });
 
 test("edita total depositado e pago", async ({ page }) => {
-  await page.goto("/objetivos");
+  await openApp(page, "/objetivos");
   await page.getByRole("button", { name: "Novo objetivo" }).click();
   const goalModal = page.getByRole("dialog", { name: "Novo objetivo" });
   await goalModal.getByLabel("Nome").fill("Reserva Total");
@@ -353,7 +367,7 @@ test("edita total depositado e pago", async ({ page }) => {
   await expect(goalCard.locator(".pill")).toHaveText("40%");
   await expect(goalCard).toContainText(/R\$\s*400,00/);
 
-  await page.goto("/dividas");
+  await openApp(page, "/dividas");
   await page.getByRole("button", { name: "Nova dívida" }).click();
   const debtModal = page.getByRole("dialog", { name: "Nova dívida a pagar" });
   await debtModal.getByLabel("Nome").fill("Cartão Total");
@@ -380,7 +394,7 @@ test("edita total depositado e pago", async ({ page }) => {
 });
 
 test("dívida aceita pagamento parcial e quita", async ({ page }) => {
-  await page.goto("/dividas");
+  await openApp(page, "/dividas");
   await expect(page.getByRole("heading", { name: "Dívidas", level: 1 })).toBeVisible();
 
   await page.getByRole("button", { name: "Nova dívida" }).click();
@@ -409,7 +423,7 @@ test("dívida aceita pagamento parcial e quita", async ({ page }) => {
 });
 
 test("tema escuro persiste e backup JSON baixa", async ({ page }) => {
-  await page.goto("/configuracoes");
+  await openApp(page, "/configuracoes");
   await expect(page.getByRole("heading", { name: "Configurações", level: 1 })).toBeVisible();
 
   await page.getByRole("radio", { name: "Escuro" }).click();
@@ -431,7 +445,7 @@ test("apagar dados exige confirmação e limpa tudo", async ({ page }) => {
   await waitForApp(page);
   await createTransaction(page, { description: "Some depois", amount: "10,00" });
 
-  await page.goto("/configuracoes");
+  await openApp(page, "/configuracoes");
   await page.getByRole("button", { name: "Apagar todos os dados" }).click();
   const danger = page.getByRole("dialog", { name: "Apagar todos os dados" });
   const confirmar = danger.getByRole("button", { name: "Confirmar" });
@@ -441,15 +455,44 @@ test("apagar dados exige confirmação e limpa tudo", async ({ page }) => {
   await expect(danger).toBeHidden();
   await expect(page.getByText("Todos os dados financeiros foram apagados.")).toBeVisible();
 
-  await page.goto("/transacoes");
+  await openApp(page, "/transacoes");
   await expect(page.getByText("Nenhuma transação neste mês. Use “Nova transação” para começar.")).toBeVisible();
 });
 
+test("primeiro uso exige aceite dos termos e da política", async ({ page }) => {
+  await page.goto("/");
+  const gate = page.getByRole("dialog", { name: "Antes de começar" });
+  await expect(gate).toBeVisible();
+  const accept = gate.getByRole("button", { name: "Aceitar e continuar" });
+  await expect(accept).toBeDisabled();
+  await expect(page.getByRole("heading", { name: "Início", level: 1 })).toBeHidden();
+
+  await gate.getByRole("link", { name: "Termos de Uso" }).click();
+  await expect(page.getByRole("heading", { name: "Termos de Uso", level: 1 })).toBeVisible();
+  await page.goBack();
+  await expect(gate).toBeVisible();
+
+  await gate.getByRole("checkbox").check();
+  await accept.click();
+  await expect(gate).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Início", level: 1 })).toBeVisible();
+});
+
+test("recusar no primeiro uso apaga a sessão e não libera o app", async ({ page }) => {
+  await page.goto("/");
+  const gate = page.getByRole("dialog", { name: "Antes de começar" });
+  await expect(gate).toBeVisible();
+  await gate.getByRole("button", { name: "Recusar e apagar esta sessão" }).click();
+  await expect(page.getByRole("heading", { name: "Uso não autorizado", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Início", level: 1 })).toBeHidden();
+});
+
 test("política de privacidade e navegação móvel", async ({ page }) => {
-  await page.goto("/privacidade");
+  await waitForApp(page);
+  await openApp(page, "/privacidade");
   await expect(page.getByRole("heading", { name: "Privacidade e LGPD", level: 1 })).toBeVisible();
   await expect(page.getByText("southamerica-east1")).toBeVisible();
-  await expect(page.getByRole("link", { name: "kaiolopes2003@gmail.com" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "kaiolopes2003@gmail.com" }).first()).toBeVisible();
 
   await page.getByRole("link", { name: "Voltar" }).click();
   await expect(page.getByRole("heading", { name: "Configurações", level: 1 })).toBeVisible();
@@ -467,7 +510,7 @@ test("converte planilha Excel pela interface", async ({ page }) => {
   await waitForApp(page);
   await createTransaction(page, { description: "Planilha E2E", amount: "77,70" });
 
-  await page.goto("/configuracoes");
+  await openApp(page, "/configuracoes");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Exportar Excel" }).click();
   const file = await download;
@@ -504,6 +547,10 @@ test("cold start avisa e modal fecha com Esc", async ({ page }) => {
   });
   await page.goto("/");
   await expect(page.getByText(/Conectando…|Carregando seus dados…/)).toBeVisible();
+  const gate = page.getByRole("dialog", { name: "Antes de começar" });
+  await expect(gate).toBeVisible();
+  await gate.getByRole("checkbox").check();
+  await gate.getByRole("button", { name: "Aceitar e continuar" }).click();
   await expect(page.getByRole("heading", { name: "Início", level: 1 })).toBeVisible();
 
   await openNewTransaction(page);

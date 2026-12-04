@@ -8,6 +8,11 @@ export interface User {
   picture?: string;
   pendingMerge?: boolean;
   lgpdContact?: string;
+  termsVersion?: string;
+  privacyVersion?: string;
+  acceptedTermsVersion?: string;
+  acceptedPrivacyVersion?: string;
+  consentAt?: string;
 }
 
 export interface Category {

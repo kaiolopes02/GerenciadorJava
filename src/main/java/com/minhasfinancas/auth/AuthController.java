@@ -38,6 +38,8 @@ public class AuthController {
 
     public record MergeRequest(String confirm) {}
 
+    public record ConsentRequest(String termsVersion, String privacyVersion) {}
+
     @PostMapping("/anonymous")
     public ResponseEntity<Map<String, Object>> anonymous(HttpServletResponse response) {
         Map<String, Object> user = auth.createAnonymous();
@@ -54,6 +56,14 @@ public class AuthController {
     @GetMapping("/csrf")
     public Map<String, Object> csrf(@RequestAttribute("auth") AuthContext authContext) {
         return Map.of("token", csrf.tokenFor(authContext.token()));
+    }
+
+    @PostMapping("/consent")
+    public Map<String, Object> consent(@RequestAttribute("auth") AuthContext authContext,
+                                       @RequestBody(required = false) ConsentRequest body) {
+        String terms = body == null ? null : body.termsVersion();
+        String privacy = body == null ? null : body.privacyVersion();
+        return auth.recordConsent(authContext, terms, privacy);
     }
 
     @GetMapping("/google")

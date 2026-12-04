@@ -107,6 +107,7 @@ $env:FIRESTORE_EMULATOR_HOST = "127.0.0.1:8090"
 | `RATE_LIMIT_ANON_HOUR` / `_DAY` | `5` / `20` | Criação de sessão anônima por IP |
 | `RATE_LIMIT_WRITE_MINUTE` | `240` | Escritas por sessão por minuto |
 | `LGPD_CONTACT` | `kaiolopes2003@gmail.com` | Contato exibido na política |
+| `TERMS_VERSION` / `PRIVACY_VERSION` | `2026-12-04` | Versões exigidas no aceite de primeiro uso |
 
 ## Segurança
 
@@ -230,7 +231,11 @@ O subdomínio ganhou o sufixo `r4ha` porque `minhas-financas.onrender.com` já e
 
 ## Privacidade (LGPD)
 
+- Aceite no primeiro uso: o app bloqueia os dados até o usuário aceitar Termos (`/termos`) e Política (`/privacidade`).
+- O aceite fica no documento do usuário com versão dos termos, versão da política e data; mudar a versão exige novo aceite.
+- Enquanto não houver aceite, a API responde `403 consent_required` para leitura e escrita de dados financeiros.
 - Dados exibidos: transações, objetivos, depósitos, dívidas e pagamentos. Nenhum dado de cartão.
 - Finalidade exclusiva de controle financeiro pessoal; sem anúncios, venda ou treino de modelos.
-- Direitos: acesso, correção, portabilidade (JSON/Excel), eliminação (Configurações → Zona de perigo) e contato do controlador na política interna.
+- Direitos: acesso, correção, portabilidade (JSON/Excel, incluindo o perfil), eliminação (Configurações → Zona de perigo) e contato do controlador na política.
+- Excluir dados, excluir conta ou sair limpa a fila offline (`mf-outbox-v1`) do aparelho.
 - Retenção: contas anônimas sem acesso por 90 dias são apagadas junto com todos os documentos.

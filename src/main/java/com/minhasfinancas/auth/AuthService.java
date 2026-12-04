@@ -72,8 +72,33 @@ public class AuthService {
         out.put("picture", Docs.str(user, "picture"));
         out.put("pendingMerge", pendingMerge);
         out.put("lgpdContact", props.lgpdContact());
+        out.put("termsVersion", legal().termsVersion());
+        out.put("privacyVersion", legal().privacyVersion());
+        Docs.put(out, "acceptedTermsVersion", Docs.str(user, "termsVersion"));
+        Docs.put(out, "acceptedPrivacyVersion", Docs.str(user, "privacyVersion"));
+        Docs.put(out, "consentAt", Docs.str(user, "consentAt"));
         Docs.put(out, "googleRedirect", redirect);
         return out;
+    }
+
+    private AppProperties.Legal legal() {
+        if (props.legal() == null) throw new IllegalStateException("app.legal não configurado");
+        return props.legal();
+    }
+
+    public Map<String, Object> recordConsent(AuthContext auth, String termsVersion, String privacyVersion) {
+        AppProperties.Legal legal = legal();
+        if (!legal.termsVersion().equals(termsVersion) || !legal.privacyVersion().equals(privacyVersion)) {
+            throw ApiException.badRequest("Versão dos termos desatualizada. Recarregue a página e leia novamente.");
+        }
+        Map<String, Object> user = store.get("users", auth.userId())
+                .orElseThrow(ApiException::unauthorized);
+        user.put("termsVersion", termsVersion);
+        user.put("privacyVersion", privacyVersion);
+        user.put("consentAt", Instant.now().toString());
+        store.put("users", auth.userId(), user);
+        boolean pending = store.get("linkTickets", auth.userId()).isPresent();
+        return view(auth.userId(), pending, null);
     }
 
     public Map<String, Object> me(AuthContext auth) {
@@ -142,6 +167,7 @@ public class AuthService {
         categories.seed(newId);
         if (sourceUserId != null) {
             moveData(sourceUserId, newId);
+            copyConsent(sourceUserId, newId);
             deleteUser(sourceUserId);
         }
         return switchSession(newId, "google", "/?google=conectado");
@@ -164,10 +190,27 @@ public class AuthService {
         }
         String targetId = Docs.str(ticket, "targetUserId");
         moveData(auth.userId(), targetId);
+        copyConsent(auth.userId(), targetId);
         deleteUser(auth.userId());
         store.delete("linkTickets", auth.userId());
         String token = sessions.create(targetId, "google");
         return new LoginResult("/?google=mesclado", token, "google");
+    }
+
+    /** Preserva o aceite já dado na sessão anônima ao migrar ou mesclar para o Google. */
+    private void copyConsent(String from, String to) {
+        if (from == null || from.equals(to)) return;
+        Map<String, Object> source = store.get("users", from).orElse(null);
+        Map<String, Object> target = store.get("users", to).orElse(null);
+        if (source == null || target == null || Docs.str(target, "consentAt") != null) return;
+        String terms = Docs.str(source, "termsVersion");
+        String privacy = Docs.str(source, "privacyVersion");
+        String at = Docs.str(source, "consentAt");
+        if (terms == null || privacy == null || at == null) return;
+        target.put("termsVersion", terms);
+        target.put("privacyVersion", privacy);
+        target.put("consentAt", at);
+        store.put("users", to, target);
     }
 
     private void moveData(String from, String to) {
@@ -194,6 +237,10 @@ public class AuthService {
 
     public void deleteUser(String userId) {
         deleteData(userId);
+        for (Map<String, Object> state : store.query("oauthStates", Map.of("sourceUserId", userId),
+                null, null, null, null, false, null)) {
+            store.delete("oauthStates", Docs.str(state, "id"));
+        }
         sessions.revokeAllForUser(userId);
         store.delete("users", userId);
     }

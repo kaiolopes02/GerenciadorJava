@@ -26,11 +26,27 @@ public final class TestSupport {
     }
 
     public static String anonymous(MockMvc mvc) throws Exception {
+        String session = anonymousRaw(mvc);
+        acceptConsent(mvc, session);
+        return session;
+    }
+
+    public static String anonymousRaw(MockMvc mvc) throws Exception {
         MvcResult result = mvc.perform(MockMvcRequestBuilders.post("/api/v1/auth/anonymous").header("Origin", ORIGIN))
                 .andReturn();
         Cookie cookie = result.getResponse().getCookie("fin-session");
         if (cookie == null) throw new IllegalStateException("sem cookie de sessão: " + result.getResponse().getContentAsString());
         return cookie.getValue();
+    }
+
+    public static void acceptConsent(MockMvc mvc, String session) throws Exception {
+        JsonNode me = JSON.readTree(get(mvc, session, "/api/v1/auth/me").getContentAsString());
+        var response = post(mvc, session, "/api/v1/auth/consent", java.util.Map.of(
+                "termsVersion", me.get("termsVersion").asText(),
+                "privacyVersion", me.get("privacyVersion").asText()));
+        if (response.getStatus() != 200) {
+            throw new IllegalStateException("aceite falhou: " + response.getContentAsString());
+        }
     }
 
     public static String csrf(MockMvc mvc, String session) throws Exception {

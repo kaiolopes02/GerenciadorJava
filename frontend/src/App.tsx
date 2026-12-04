@@ -1,9 +1,11 @@
-import { lazy, useEffect, useRef, useState } from "react";
-import { Route, Routes } from "react-router-dom";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Link, Route, Routes, useLocation } from "react-router-dom";
 import type { User } from "./api";
 import { api, bootstrapSession, resetCsrf } from "./api";
+import { ConsentGate } from "./components/ConsentGate";
 import { Layout } from "./components/Layout";
 import { Modal } from "./components/Modal";
+import { needsConsent } from "./consent";
 import { MonthProvider } from "./month";
 import { ThemeProvider } from "./theme";
 import { HomePage } from "./pages/HomePage";
@@ -22,6 +24,9 @@ const SettingsPage = lazy(() =>
 );
 const PrivacyPage = lazy(() =>
   import("./pages/PrivacyPage").then((m) => ({ default: m.PrivacyPage }))
+);
+const TermsPage = lazy(() =>
+  import("./pages/TermsPage").then((m) => ({ default: m.TermsPage }))
 );
 
 type Phase = "loading" | "ready" | "error";
@@ -44,9 +49,11 @@ const messages: Record<string, string> = {
 };
 
 export function App() {
+  const location = useLocation();
   const [phase, setPhase] = useState<Phase>("loading");
   const [elapsed, setElapsed] = useState(0);
   const [user, setUser] = useState<User | null>(null);
+  const [declined, setDeclined] = useState(false);
   const [notice, setNotice] = useState("");
   const [mergeOpen, setMergeOpen] = useState(false);
   const [mergeText, setMergeText] = useState("");
@@ -188,6 +195,55 @@ export function App() {
     );
   }
 
+  const legalPath = location.pathname === "/termos" || location.pathname === "/privacidade";
+  const legalPage = location.pathname === "/termos" ? <TermsPage /> : <PrivacyPage />;
+  const legalFallback = (
+    <div className="boot">
+      <div className="boot-slot" aria-hidden="true" />
+      <section className="card boot-ticket"><p>Carregando…</p></section>
+    </div>
+  );
+
+  if (declined) {
+    if (legalPath) {
+      return <div className="legal-standalone"><Suspense fallback={legalFallback}>{legalPage}</Suspense></div>;
+    }
+    return (
+      <div className="boot">
+        <div className="boot-slot" aria-hidden="true" />
+        <section className="card boot-ticket">
+          <div className="tape-head">
+            <div className="store">
+              <h1>Uso não autorizado</h1>
+              <span>termos e privacidade</span>
+            </div>
+          </div>
+          <div className="stack">
+            <p>Sem o aceite dos termos, os dados financeiros não podem ser tratados.</p>
+            <Link className="btn ghost" to="/termos">Ler os Termos de Uso</Link>
+            <Link className="btn ghost" to="/privacidade">Ler a Política de Privacidade</Link>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  if (needsConsent(user)) {
+    if (legalPath) {
+      return <div className="legal-standalone"><Suspense fallback={legalFallback}>{legalPage}</Suspense></div>;
+    }
+    return (
+      <ConsentGate
+        user={user}
+        onDeclined={() => setDeclined(true)}
+        onAccepted={(updated) => {
+          setUser(updated);
+          setMergeOpen(Boolean(updated.pendingMerge));
+        }}
+      />
+    );
+  }
+
   return (
     <ThemeProvider>
       <MonthProvider>
@@ -210,6 +266,7 @@ export function App() {
             <Route path="/dividas" element={<DebtsPage />} />
             <Route path="/configuracoes" element={<SettingsPage user={user} />} />
             <Route path="/privacidade" element={<PrivacyPage />} />
+            <Route path="/termos" element={<TermsPage />} />
             <Route path="*" element={<HomePage />} />
           </Route>
         </Routes>

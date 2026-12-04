@@ -6,6 +6,7 @@ import type { User } from "../api";
 import { api, downloadFile, fetchBlob } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Modal } from "../components/Modal";
+import { outbox } from "../offline";
 import { useTheme } from "../theme";
 import type { ThemeChoice } from "../theme";
 
@@ -109,6 +110,7 @@ export function SettingsPage({ user }: { user: User }) {
   const deleteData = useMutation({
     mutationFn: () => api("/account/data", { method: "DELETE" }),
     onSuccess: () => {
+      outbox.clear();
       setDanger(null);
       setConfirmation("");
       setMessage("Todos os dados financeiros foram apagados.");
@@ -120,6 +122,7 @@ export function SettingsPage({ user }: { user: User }) {
   const deleteAccount = useMutation({
     mutationFn: () => api("/account", { method: "DELETE" }),
     onSuccess: () => {
+      outbox.clear();
       window.location.href = "/";
     },
     onError: (err: Error) => setError(`Falha ao apagar a conta: ${err.message}`)
@@ -128,6 +131,7 @@ export function SettingsPage({ user }: { user: User }) {
   const logout = useMutation({
     mutationFn: () => api("/auth/logout", { method: "POST" }),
     onSuccess: () => {
+      outbox.clear();
       window.location.href = "/";
     }
   });
@@ -320,6 +324,7 @@ export function SettingsPage({ user }: { user: User }) {
       <section className="card">
         <header className="card-head"><h2>Privacidade</h2></header>
         <p className="muted">
+          <Link className="link" to="/termos">Termos de Uso</Link> ·{" "}
           <Link className="link" to="/privacidade">Política de privacidade e LGPD</Link>
           {user.lgpdContact ? ` · contato: ${user.lgpdContact}` : ""}
         </p>

@@ -101,7 +101,7 @@ public class SecurityFilter extends OncePerRequestFilter {
                 if (!limiter.allow("oauth:" + ip, props.rateLimit().writePerMinute(), Duration.ofMinutes(1))) {
                     throw ApiException.tooManyRequests("Muitos logins. Aguarde um instante.");
                 }
-            } else if (UNSAFE.contains(method)) {
+            } else if (UNSAFE.contains(method) && !"/api/v1/auth/consent".equals(path)) {
                 if (!limiter.allow("write:" + ip, props.rateLimit().writePerMinute(), Duration.ofMinutes(1))) {
                     throw ApiException.tooManyRequests("Muitas requisições. Aguarde um instante.");
                 }
@@ -110,8 +110,9 @@ public class SecurityFilter extends OncePerRequestFilter {
             String token = readCookie(request, props.session().cookieName());
             Optional<SessionService.SessionInfo> info = sessions.resolve(token);
             AuthContext auth = null;
+            Map<String, Object> user = null;
             if (info.isPresent()) {
-                Map<String, Object> user = store.get("users", info.get().userId()).orElse(null);
+                user = store.get("users", info.get().userId()).orElse(null);
                 if (user != null) {
                     String email = Docs.str(user, "email");
                     auth = new AuthContext(info.get().userId(), info.get().kind(), email,
@@ -119,6 +120,11 @@ public class SecurityFilter extends OncePerRequestFilter {
                 }
             }
             if (auth != null) request.setAttribute("auth", auth);
+
+            boolean consentExempt = path.startsWith("/api/v1/auth/") || path.startsWith("/api/v1/account");
+            if (auth != null && !consentExempt && !hasCurrentConsent(user)) {
+                throw new ApiException(403, "consent_required", "Aceite os termos e a política para continuar.");
+            }
 
             boolean publicRequest = "GET".equals(method) && PUBLIC_GET.contains(path)
                     || "POST".equals(method) && PUBLIC_POST.contains(path);
@@ -152,6 +158,13 @@ public class SecurityFilter extends OncePerRequestFilter {
             error.put("message", ex.getMessage());
             mapper.writeValue(response.getOutputStream(), Map.of("error", error));
         }
+    }
+
+    private boolean hasCurrentConsent(Map<String, Object> user) {
+        if (user == null || props.legal() == null) return false;
+        return props.legal().termsVersion().equals(Docs.str(user, "termsVersion"))
+                && props.legal().privacyVersion().equals(Docs.str(user, "privacyVersion"))
+                && Docs.str(user, "consentAt") != null;
     }
 
     // Content-Length is absent on chunked requests, so count the stream too.

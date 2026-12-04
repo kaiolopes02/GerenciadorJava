@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
   Ellipsis,
+  FileText,
   Home,
   Lock,
   Plus,
@@ -29,7 +30,8 @@ const primary: Array<{ to: string; label: string; icon: LucideIcon }> = [
 const secondary: Array<{ to: string; label: string; icon: LucideIcon }> = [
   { to: "/dividas", label: "Dívidas", icon: Wallet },
   { to: "/configuracoes", label: "Configurações", icon: Settings },
-  { to: "/privacidade", label: "Privacidade", icon: Lock }
+  { to: "/privacidade", label: "Privacidade", icon: Lock },
+  { to: "/termos", label: "Termos", icon: FileText }
 ];
 
 const sidebarLinks = [
@@ -46,7 +48,8 @@ const titles: Record<string, string> = {
   "/objetivos": "Objetivos",
   "/dividas": "Dívidas",
   "/configuracoes": "Configurações",
-  "/privacidade": "Privacidade"
+  "/privacidade": "Privacidade",
+  "/termos": "Termos"
 };
 
 export function Layout({ user }: { user: User }) {
